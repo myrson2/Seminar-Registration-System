@@ -48,9 +48,13 @@ export function parseApiError(status: number, body: unknown): ApiError {
   );
 }
 
+export interface ApiFetchOptions extends RequestInit {
+  token?: string;
+}
+
 export async function apiFetch<T>(
   path: string,
-  init?: RequestInit
+  options?: ApiFetchOptions
 ): Promise<T> {
   const rawBaseUrl =
     (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
@@ -61,9 +65,15 @@ export async function apiFetch<T>(
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const url = `${baseUrl}${normalizedPath}`;
 
+  const { token, ...init } = options || {};
+
   const headers = new Headers(init?.headers);
   if (!headers.has("Content-Type") && init?.body && typeof init.body === "string") {
     headers.set("Content-Type", "application/json");
+  }
+
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
   }
 
   let response: Response;

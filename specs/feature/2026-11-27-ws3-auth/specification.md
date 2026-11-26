@@ -101,12 +101,12 @@ Under explicit user approval, [specs/constitution.md](../../constitution.md) §5
 
 ## 7. Acceptance Criteria Checklist
 
-- [ ] Missing or invalid `Authorization` header returns `401 invalid_token`.
-- [ ] Token with `email_verified=False` returns `401 invalid_token`.
-- [ ] Token with email not in `ORGANIZER_ALLOWLIST` returns `403 organizer_not_allowed`.
-- [ ] Valid allowed token upserts `organizers` table idempotently and returns `200 { id, email }`.
-- [ ] `GET /api/auth/me` returns 200 with current organizer profile.
-- [ ] Frontend `/login` triggers Google popup and updates in-memory auth state.
-- [ ] Unauthenticated visitor to protected route is redirected to `/login?next=...`.
-- [ ] Authenticated organizer sees email and Sign Out button on protected pages.
-- [ ] All backend (`pytest`) and frontend (`vitest`, `lint`, `build`) checks pass 100%.
+- [x] Missing or invalid `Authorization` header returns `401 invalid_token`.
+- [x] Token with `email_verified=False` returns `401 invalid_token`.
+- [x] Token with email not in `ORGANIZER_ALLOWLIST` returns `403 organizer_not_allowed`.
+- [x] Valid allowed token upserts `organizers` table idempotently and returns `200 { id, email }`.
+- [x] `GET /api/auth/me` returns 200 with current organizer profile.
+- [x] Frontend `/login` triggers Google popup and updates in-memory auth state.
+- [x] Unauthenticated visitor to protected route is redirected to `/login?next=...`.
+- [x] Authenticated organizer sees email and Sign Out button on protected pages.
+- [x] All backend (`pytest`) and frontend (`vitest`, `lint`, `build`) checks pass 100%.

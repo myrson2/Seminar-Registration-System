@@ -37,4 +37,4 @@ def get_firebase_app() -> firebase_admin.App:
 
 def verify_firebase_token(token: str) -> dict[str, Any]:
     get_firebase_app()
-    return auth.verify_id_token(token)  # type: ignore[no-any-return]
+    return auth.verify_id_token(token, clock_skew_seconds=60)  # type: ignore[no-any-return]

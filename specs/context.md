@@ -7,14 +7,17 @@
 
 ## 1. Executive Summary
 
-Milestone 1 Workstream 1 (WS1 Foundation), the **Landing Page UI** feature, and **Workstream 2 (WS2: Data Layer)** have been completely implemented and validated. The repository features:
+Milestone 1 Workstream 1 (WS1 Foundation), the **Landing Page UI** feature, **Workstream 2 (WS2: Data Layer)**, and **Workstream 3 (WS3: Auth - Organizer Google Login & Allowlist)** have been completely implemented and validated. The repository features:
 - A test-driven FastAPI backend skeleton with Pydantic settings, standardized error envelope, CORS restriction, and database plumbing.
 - Complete relational data models (`Organizer`, `Event`, `Registration`) with table check constraints, foreign keys, cascade deletions, and unique constraints.
 - Initial versioned Alembic schema revision (`001_initial_schema.py`) producing DDL for MySQL 8 InnoDB `utf8mb4`.
 - Reusable, guarded test database fixtures supporting both real test databases (strictly validated by `assert_test_database_url`) and zero-setup in-memory SQLite fixtures with foreign keys and check constraints enforced.
+- A complete authentication layer for organizers:
+  - **Backend:** `firebase-admin` server-side token verification, `get_current_organizer` shared dependency (S2), allowlist enforcement (S10) with 403 `organizer_not_allowed`, and `GET /api/auth/me` with idempotent upsert into `organizers`.
+  - **Frontend:** Firebase JS SDK (`13.4.0`), `AuthContext` with memory-only token storage (S4), `/login` page with Google popup login and allowlist error feedback, `ProtectedRoute` redirection guard (`/login?next=...`), and `SiteHeader` account bar (email + Sign Out).
 - A polished Vite + React + TypeScript frontend featuring a single-viewport responsive landing page (`SiteHeader`, `Hero`, `SiteFooter`, local `hero.svg`), placeholder route handling for organizer and public events, and a typed API client.
 
-All architectural, security, and data-integrity rules in [specs/constitution.md](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/constitution.md) (including Axiom 1, Axiom 3, D1, D2, D3, D4, D7, D9, D10) are strictly satisfied.
+All architectural, security, and data-integrity rules in [specs/constitution.md](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/constitution.md) (including Axioms 1, 2, 3, 5, 7, 8; S1, S2, S3, S4, S10, S12; D1, D2, D3, D4, D7, D9, D10; §5 status codes) are strictly satisfied.
 
 ---
 
@@ -24,56 +27,57 @@ All architectural, security, and data-integrity rules in [specs/constitution.md]
 - [specs/feature/2026-11-26-ws1-foundation/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/feature/2026-11-26-ws1-foundation/) — WS1 Foundation suite.
 - [specs/feature/2026-11-26-landing-page-ui/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/feature/2026-11-26-landing-page-ui/) — Landing Page UI suite.
 - [specs/feature/2026-11-27-ws2-data-layer/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/feature/2026-11-27-ws2-data-layer/) — WS2 Data Layer suite.
+- [specs/feature/2026-11-27-ws3-auth/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/feature/2026-11-27-ws3-auth/) — WS3 Auth suite.
 
 ### Repository Root
-- [.gitignore](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/.gitignore) — Comprehensive ignores for `.env`, virtualenvs, build artifacts, test caches, and node_modules.
+- [.gitignore](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/.gitignore) — Comprehensive ignores for `.env`, virtualenvs, build artifacts, test caches, node_modules, and `backend/secrets/`.
 - [.npmrc](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/.npmrc) — Pinned exact dependency installations (`save-exact=true`).
 - [README.md](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/README.md) — Comprehensive developer setup and onboarding guide.
 
 ### Backend (`backend/`)
-- [backend/requirements.txt](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/requirements.txt) — Pinned runtime dependencies (`fastapi`, `uvicorn`, `pydantic`, `pydantic-settings`, `sqlalchemy`, `alembic`, `pymysql`).
+- [backend/requirements.txt](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/requirements.txt) — Pinned runtime dependencies (`fastapi`, `uvicorn`, `pydantic`, `pydantic-settings`, `sqlalchemy`, `alembic`, `pymysql`, `firebase-admin`).
 - [backend/requirements-dev.txt](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/requirements-dev.txt) — Development and testing dependencies (`pytest`, `httpx`).
 - [backend/pyproject.toml](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/pyproject.toml) — Pytest configuration.
 - [backend/.env.example](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/.env.example) — Complete configuration template covering all §8 env variables.
-- [backend/app/main.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/main.py) — Application factory `create_app()`, CORS middleware registration, and error handlers.
-- [backend/app/core/config.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/core/config.py) — Env-only `Settings` class with strict CORS origin validation.
+- [backend/app/main.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/main.py) — Application factory `create_app()`, CORS middleware registration, error handlers, and `/api` router mount (including `auth.router`).
+- [backend/app/core/config.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/core/config.py) — `Settings` class with CORS validation, `firebase_service_account_json`, and normalized `organizer_allowlist`.
+- [backend/app/core/firebase.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/core/firebase.py) — Lazy singleton `get_firebase_app()` and `verify_firebase_token()`.
+- [backend/app/core/auth.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/core/auth.py) — Pure `check_allowlist()` function and shared `get_current_organizer` dependency.
 - [backend/app/core/errors.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/core/errors.py) — Pure `DomainError` representation.
+- [backend/app/api/auth.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/api/auth.py) — `GET /api/auth/me` endpoint.
 - [backend/app/api/health.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/api/health.py) — Dependency-free `GET /health` endpoint.
-- [backend/app/api/errors.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/api/errors.py) — Uniform `{code, message}` error handler with zero traceback leakage.
-- [backend/app/db/base.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/db/base.py) — Declarative SQLAlchemy base.
-- [backend/app/db/session.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/db/session.py) — Lazy database engine and `get_db()` generator with ping verification.
-- [backend/app/models/organizer.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/models/organizer.py) — `Organizer` model (`firebase_uid`, `email` unique constraints).
-- [backend/app/models/event.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/models/event.py) — `Event` model (`capacity > 0` check, status check, FK to `organizers.id`).
-- [backend/app/models/registration.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/models/registration.py) — `Registration` model (FK cascade to `events.id`, unique `(event_id, email)`, unique `qr_token`, `email_status` check).
-- [backend/app/models/__init__.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/models/__init__.py) — Models package re-exports.
-- [backend/alembic.ini](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/alembic.ini) — Migration settings with blank `sqlalchemy.url`.
-- [backend/migrations/env.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/migrations/env.py) — Dynamic URL binding from `Settings` and `Base.metadata` including `app.models`.
-- [backend/migrations/versions/001_initial_schema.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/migrations/versions/001_initial_schema.py) — Initial schema revision for `organizers`, `events`, and `registrations`.
-- [backend/tests/support/db_guard.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/tests/support/db_guard.py) — Safety function enforcing tests connect strictly to `seminar_registration_test`.
-- [backend/tests/support/db_fixtures.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/tests/support/db_fixtures.py) — Fixtures providing transactional session isolation.
-- Unit & integration tests: `test_settings.py`, `test_health.py`, `test_errors.py`, `test_cors.py`, `test_db_guard.py`, `test_alembic_config.py`, `test_models.py`, `test_migrations.py`, `test_db_integration.py` (72 passing backend tests).
+- [backend/app/api/errors.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/api/errors.py) — Uniform `{code, message}` error handler mapping `organizer_not_allowed -> 403` and `invalid_token -> 401`.
+- [backend/app/db/base.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/db/base.py) & [backend/app/db/session.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/db/session.py) — SQLAlchemy base, engine, and session provider.
+- [backend/app/models/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/models/) — `Organizer`, `Event`, `Registration` declarative models.
+- [backend/migrations/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/migrations/) — Alembic config and `001_initial_schema.py`.
+- [backend/tests/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/tests/) — Unit and integration tests (88 passing backend tests across settings, auth units, auth APIs, health, CORS, database guard, migrations, and model constraints).
 
 ### Frontend (`frontend/`)
-- [frontend/package.json](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/package.json) — React 19, TypeScript, Vite, React Router, Vitest, ESLint.
-- [frontend/public/hero.svg](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/public/hero.svg) — Local vector graphic.
-- [frontend/src/index.css](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/index.css) — 100dvh layout grid with responsive collapse.
-- [frontend/src/components/SiteHeader.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/SiteHeader.tsx), [Hero.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/Hero.tsx), [SiteFooter.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/SiteFooter.tsx).
-- [frontend/src/routes/LandingPage.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/LandingPage.tsx), [PlaceholderPage.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/PlaceholderPage.tsx), [App.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/App.tsx).
-- [frontend/src/api/client.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/api/client.ts) & [frontend/src/lib/apiClient.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/lib/apiClient.ts).
-- Frontend tests: `client.test.ts`, `apiClient.test.ts`, `hero.test.ts`, `routes.test.ts` (19 passing Vitest tests).
+- [frontend/package.json](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/package.json) — React 19, TypeScript, Vite, React Router, Vitest, ESLint, Firebase JS SDK (`13.4.0`).
+- [frontend/.env.example](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/.env.example) — Documents `VITE_API_BASE_URL` and `VITE_FIREBASE_*` configuration.
+- [frontend/src/lib/firebase.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/lib/firebase.ts) — Client Firebase App and Auth initialization.
+- [frontend/src/context/AuthContext.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/context/AuthContext.tsx) — `AuthProvider` and `useAuth()` hook with memory-only token storage (S4).
+- [frontend/src/components/ProtectedRoute.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/ProtectedRoute.tsx) — Route protection wrapper redirecting unauthenticated users to `/login?next=...`.
+- [frontend/src/routes/LoginPage.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/LoginPage.tsx) — Organizer login page with Google popup and allowlist 403 error feedback.
+- [frontend/src/components/SiteHeader.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/SiteHeader.tsx) — Header displaying organizer email and Sign Out action on organizer pages while keeping public landing page clean.
+- [frontend/src/api/client.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/api/client.ts) & [frontend/src/lib/apiClient.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/lib/apiClient.ts) — Typed API fetch wrapper with Bearer token injection.
+- Frontend tests: `client.test.ts`, `apiClient.test.ts`, `hero.test.ts`, `routes.test.ts`, `AuthContext.test.tsx` (32 passing Vitest tests).
 
 ---
 
 ## 3. Architectural & Design Decisions
 
-1. **Relational Integrity Enforced in Schema:**
-   - Declared explicit check constraints (`capacity > 0`, valid statuses), unique indexes (`slug`, `qr_token`, `(event_id, email)`), and foreign key cascades (`ON DELETE CASCADE` for event registrations) directly in the database models and initial migration DDL.
-2. **Dual-Mode Test Database Fixtures:**
-   - Supported both live MySQL test execution (strictly guarded against non-test databases by `assert_test_database_url`) and local in-memory SQLite fixtures enforcing foreign keys via `PRAGMA foreign_keys = ON`, allowing all integration tests to run with sub-second execution speed.
-3. **Alembic Version Authority:**
-   - Configured `migrations/env.py` with `target_metadata = Base.metadata`, authored `001_initial_schema.py` covering all tables, and confirmed that `alembic heads` reports exactly 1 revision.
-4. **Single-Viewport Responsive Hero Architecture:**
-   - Used pure CSS grid (`auto 1fr auto`) spanning `100dvh` with responsive stacking for smaller screens.
+1. **Server-Side Token Verification & Allowlist Enforcement:**
+   - Identity is determined strictly by verifying Firebase ID tokens server-side via `firebase-admin` (S2, S3).
+   - Only Google-verified email addresses are accepted (`email_verified is True`).
+   - Emails are trimmed and lowercased before allowlist check (S12). Rejection returns 403 `organizer_not_allowed` per amended constitution §5.
+2. **In-Memory Token Discipline:**
+   - ID tokens are stored exclusively in React state / memory (S4), never in `localStorage` or `sessionStorage`.
+3. **Protected Route Redirection:**
+   - Organizer routes (`/events`, `/events/new`) redirect unauthenticated visitors to `/login?next=...`. Upon login, the user is forwarded back to their original destination.
+4. **Zero-Setup Test Isolation:**
+   - Pytest suites mock token verification stubs — zero live Google network calls during automated test execution.
+   - Dual-mode test database fixtures allow rapid SQLite in-memory tests or live MySQL runs.
 
 ---
 
@@ -82,32 +86,28 @@ All architectural, security, and data-integrity rules in [specs/constitution.md]
 ### Backend Pytest Suite
 Ran `.venv\Scripts\python -m pytest` from `backend/`:
 ```text
-collected 72 items
+collected 88 items
 
 tests\test_alembic_config.py ..                                          [  2%]
-tests\test_cors.py ..                                                    [  5%]
-tests\test_db_guard.py ..........                                        [ 19%]
-tests\test_db_integration.py ..........                                  [ 33%]
-tests\test_errors.py ......                                              [ 41%]
-tests\test_health.py .                                                   [ 43%]
-tests\test_migrations.py ...                                             [ 47%]
-tests\test_models.py ...............................                     [ 90%]
-tests\test_settings.py .......                                           [100%]
+tests\test_auth_api.py ........                                          [ 11%]
+tests\test_auth_unit.py .....                                            [ 17%]
+tests\test_cors.py ..                                                    [ 19%]
+tests\test_db_guard.py ..........                                        [ 30%]
+tests\test_db_integration.py ..........                                  [ 42%]
+tests\test_errors.py ......                                              [ 48%]
+tests\test_health.py .                                                   [ 50%]
+tests\test_migrations.py ...                                             [ 53%]
+tests\test_models.py ...............................                     [ 88%]
+tests\test_settings.py ..........                                        [100%]
 
-======================== 72 passed, 1 warning in 0.79s ========================
-```
-
-### Alembic Verification
-Ran `.venv\Scripts\python -m alembic heads` from `backend/`:
-```text
-001 (head)
+======================== 88 passed, 1 warning in 0.71s ========================
 ```
 
 ### Frontend Test & Build Suite
 Ran `npm.cmd run test`, `npm.cmd run lint`, and `npm.cmd run build` from `frontend/`:
 ```text
-Test Files  4 passed (4)
-     Tests  19 passed (19)
+Test Files  5 passed (5)
+     Tests  32 passed (32)
 
 eslint . -> clean (0 errors, 0 warnings)
 tsc -b && vite build -> production build clean (0 errors)
@@ -124,7 +124,6 @@ uv venv --python 3.14 .venv
 uv pip install -r requirements-dev.txt --python .venv
 Copy-Item .env.example .env
 .venv\Scripts\python -m pytest
-.venv\Scripts\python -m alembic heads
 .venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
@@ -141,10 +140,14 @@ npm.cmd run dev
 
 ---
 
-## 6. Known Limitations & Next Workstream Handoff (WS3: Auth)
+## 6. Known Limitations & Next Workstream Handoff (WS4: Organizer Events)
 
-- **Next Up — WS3 (Auth):**
-  - Configure Firebase Admin SDK server-side dependency `get_current_organizer` validating Firebase ID tokens.
-  - Enforce `ORGANIZER_ALLOWLIST` (returning 403 or 401 per constitution).
-  - Implement `GET /api/auth/me` upserting the `organizers` row.
-  - Implement frontend Firebase Google Sign-In button and auth context.
+- **Next Up — WS4 (Organizer Events):**
+  - Implement Event CRUD endpoints:
+    - `POST /api/events` (create event with auto-generated 8-character base62 slug per D11).
+    - `GET /api/events` (list organizer's events with registered/checked-in counts).
+    - `GET /api/events/{event_id}` (ownership checked, returns 404 on unowned events per S5).
+    - `PATCH /api/events/{event_id}` (partial update, capacity cannot be lowered below current registration count per D8).
+    - `POST /api/events/{event_id}/open` and `POST /api/events/{event_id}/close`.
+    - `GET /api/events/{event_id}/registrations` (attendee list).
+  - Implement organizer event management dashboard UI on the frontend.

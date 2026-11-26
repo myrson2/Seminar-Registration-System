@@ -151,4 +151,39 @@ describe("apiFetch", () => {
       }
     );
   });
+
+  it("injects Authorization: Bearer <token> when token option is provided (T6, S2, FR-6)", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 1, email: "organizer@example.com" }),
+    });
+
+    await apiFetch("/api/auth/me", { token: "test-firebase-token-xyz" });
+
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "http://localhost:8000/api/auth/me",
+      expect.objectContaining({
+        headers: expect.any(Headers),
+      })
+    );
+
+    const callArgs = vi.mocked(globalThis.fetch).mock.calls[0];
+    const headers = callArgs[1]?.headers as Headers;
+    expect(headers.get("Authorization")).toBe("Bearer test-firebase-token-xyz");
+  });
+
+  it("does not inject Authorization header when token is omitted", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true }),
+    });
+
+    await apiFetch("/health");
+
+    const callArgs = vi.mocked(globalThis.fetch).mock.calls[0];
+    const headers = callArgs[1]?.headers as Headers;
+    expect(headers.has("Authorization")).toBe(false);
+  });
 });

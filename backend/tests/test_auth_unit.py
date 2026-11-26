@@ -44,3 +44,24 @@ def test_firebase_unconfigured_raises_domain_error(monkeypatch: pytest.MonkeyPat
     with pytest.raises(DomainError) as exc_info:
         get_firebase_app()
     assert exc_info.value.code == "firebase_not_configured"
+
+
+def test_verify_firebase_token_tolerates_minor_clock_skew(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(fb_module, "get_firebase_app", lambda: object())
+
+    def fake_verify_id_token(
+        id_token: str,
+        app: object = None,
+        check_revoked: bool = False,
+        clock_skew_seconds: int = 0,
+    ) -> dict[str, object]:
+        assert 0 <= clock_skew_seconds <= 60
+        if clock_skew_seconds < 10:
+            raise ValueError("Token used too early")
+        return {"uid": "u1", "email": "organizer@example.com", "email_verified": True}
+
+    monkeypatch.setattr(fb_module.auth, "verify_id_token", fake_verify_id_token)
+    claims = verify_firebase_token("sample-token")
+    assert claims["uid"] == "u1"

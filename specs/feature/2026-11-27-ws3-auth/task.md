@@ -1,64 +1,67 @@
-# Day 1 Execution Brief: WS3 Backend Auth Core
+# Day 2 Execution Brief: Frontend Auth & Protected Routes
 
 **Feature Folder:** `specs/feature/2026-11-27-ws3-auth/`
 **Assignee:** Developer / Agentic Worker
-**Role:** Backend & Security Engineer
+**Role:** Frontend & Security Engineer
 **Time Budget:** 3h (hard cap 4h)
 **Governing Documents:** [constitution](../../constitution.md) · [tech-stack](../../tech-stack.md) · [specification](./specification.md) · [plan](./plan.md) · [implementation](./implementation.md)
 
 ## Lead Architect's Note
 
-Today you implement the core authentication gateway (`get_current_organizer`) and allowlist evaluation. Follow strict security invariants: organizer identity comes exclusively from verified token claims (S3), never from bodies or headers; tokens are never stored in MySQL (S4); emails are trimmed and lowercased before comparison (S12). Use test dependency stubs for Firebase Admin token verification — zero live network requests.
+Today completes the full WS3 authentication loop. You will configure the Firebase client SDK, implement `AuthContext` to manage in-memory organizer auth state (S4: never localStorage), build the `/login` route with Google popup authentication, protect organizer routes (`/events`, `/events/new`) by redirecting unauthenticated users to `/login?next=...`, and surface the authenticated organizer's email and Sign Out button in `SiteHeader`.
 
-## Task 1 — Settings & Error Code Registration
+## Task 4 — Firebase Client SDK & AuthContext (T4)
 
-**Objective:** Configure allowlist and service account settings, register 403 status.
-**Invariants:** S10, §5, Axiom 7.
+**Objective:** Install Firebase SDK and implement `AuthProvider`/`useAuth()`.
+**Invariants:** S1, S4 (in-memory token only, no localStorage).
 **Files:**
-- Modify: `backend/requirements.txt`
-- Modify: `backend/app/core/config.py`
-- Modify: `backend/app/api/errors.py`
-- Test: `backend/tests/test_settings.py`
+- Modify: `frontend/package.json`
+- Create: `frontend/src/lib/firebase.ts`
+- Create: `frontend/src/context/AuthContext.tsx`
+- Create: `frontend/src/context/AuthContext.test.tsx`
 
 **Edge cases to cover:**
-- [x] `ORGANIZER_ALLOWLIST` parses comma-separated string, trimming spaces and lowercasing.
-- [x] Empty `ORGANIZER_ALLOWLIST` parses to `[]`.
-- [x] Status mapping `STATUS_BY_CODE["organizer_not_allowed"] = 403`.
+- [x] In-memory token management: token is held in React state / memory, never written to `localStorage`.
+- [x] `useAuth()` throws error if used outside `AuthProvider`.
+- [x] `loginWithGoogle` triggers `signInWithPopup(auth, provider)`.
+- [x] `logout` calls `signOut(auth)`.
 
-## Task 2 — Pure Allowlist & Token Verifier
+## Task 5 — Login Page & Protected Route Guard (T5)
 
-**Objective:** Implement email allowlist check and lazy Firebase Admin initialization.
-**Invariants:** S10, S12.
+**Objective:** Dedicated `/login` page and route protection.
+**Invariants:** S1, S2, US-1, US-2, US-3.
 **Files:**
-- Create: `backend/app/core/firebase.py`
-- Create: `backend/app/core/auth.py`
-- Test: `backend/tests/test_auth_unit.py`
+- Create: `frontend/src/routes/LoginPage.tsx`
+- Create: `frontend/src/components/ProtectedRoute.tsx`
+- Modify: `frontend/src/App.tsx`
+- Modify: `frontend/src/routes/routes.test.ts`
+- Modify: `frontend/.env.example`
 
 **Edge cases to cover:**
-- [x] Empty allowlist permits all emails.
-- [x] Populated allowlist permits case-insensitive matching (`"User@Test.com "` matches `"user@test.com"`).
-- [x] Populated allowlist rejects unauthorized email.
+- [x] Route `/login` mounted.
+- [x] Unauthenticated visitor accessing `/events` or `/events/new` is redirected to `/login?next=<encoded_path>`.
+- [x] Successful Google login redirects to `next` query parameter if present, or defaults to `/events`.
+- [x] 403 `organizer_not_allowed` displays friendly access denied message ("Your email is not authorized as an organizer").
 
-## Task 3 — `get_current_organizer` & `GET /api/auth/me`
+## Task 6 — Header Account Bar & API Client Token Injection (T6)
 
-**Objective:** Secure endpoint and shared dependency with idempotent upsert.
-**Invariants:** S1, S2, S3, S4, D3.
+**Objective:** Surface account state on protected pages and support Bearer token in `apiFetch`.
+**Invariants:** S2, S3, S4, FR-6, FR-7.
 **Files:**
-- Modify: `backend/app/core/auth.py`
-- Create: `backend/app/api/auth.py`
-- Modify: `backend/app/main.py`
-- Test: `backend/tests/test_auth_api.py`
+- Modify: `frontend/src/components/SiteHeader.tsx`
+- Modify: `frontend/src/api/client.ts`
+- Modify: `frontend/src/lib/apiClient.ts`
+- Modify: `frontend/src/api/client.test.ts`
 
 **Edge cases to cover:**
-- [x] Missing header -> 401 `invalid_token`.
-- [x] Malformed header -> 401 `invalid_token`.
-- [x] Token with `email_verified=False` -> 401 `invalid_token`.
-- [x] Token with email not in allowlist -> 403 `organizer_not_allowed`.
-- [x] Valid token -> inserts row in `organizers`, returns 200 `{ "id": 1, "email": "..." }`.
-- [x] Repeated calls with same `firebase_uid` -> updates existing row, does not duplicate.
+- [x] `apiFetch` accepts optional `token` in options and attaches `Authorization: Bearer <token>`.
+- [x] Public landing page (`/`) header remains logo-only (no sign-in or account buttons per Landing Page UI FR-1).
+- [x] Protected/organizer pages display organizer email and a "Sign Out" button.
 
-## Day 1 Definition of Done
+## Day 2 Definition of Done
 
-- [x] All tests in `backend/tests/test_auth_api.py` pass.
-- [x] Full backend pytest suite passes with 0 regressions.
-- [x] No git commits made.
+- [x] Firebase SDK installed and `AuthContext` working.
+- [x] `/login` and `ProtectedRoute` implemented and covered by Vitest tests.
+- [x] All frontend tests (`npm.cmd run test`) pass.
+- [x] `npm.cmd run lint` and `npm.cmd run build` pass clean with zero errors.
+- [x] Git state remains clean (no commits).

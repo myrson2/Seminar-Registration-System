@@ -77,11 +77,11 @@
 **Interfaces:**
 - Produces: `AuthProvider`, `useAuth()` hook with `user`, `token`, `loginWithGoogle`, `logout`.
 
-- [ ] Install `firebase` dependency.
-- [ ] Write failing test for `AuthProvider` and `useAuth` hook state transitions.
-- [ ] Implement `src/lib/firebase.ts` with lazy auth instance.
-- [ ] Implement `src/context/AuthContext.tsx`.
-- [ ] Run `npm.cmd run test` -> PASS.
+- [x] Install `firebase` dependency.
+- [x] Write failing test for `AuthProvider` and `useAuth` hook state transitions.
+- [x] Implement `src/lib/firebase.ts` with lazy auth instance.
+- [x] Implement `src/context/AuthContext.tsx`.
+- [x] Run `npm.cmd run test` -> PASS.
 
 ### T5 — Login Page & Protected Route Guard
 
@@ -89,11 +89,11 @@
 **Interfaces:**
 - Produces: Route `/login`, `ProtectedRoute` wrapper component.
 
-- [ ] Write failing test in `routes.test.ts` asserting `/login` route exists and protected routes redirect unauthenticated users.
-- [ ] Implement `LoginPage.tsx` with Google popup button and error display (including allowlist 403 rejection message).
-- [ ] Implement `ProtectedRoute.tsx` redirecting to `/login?next=...`.
-- [ ] Wrap placeholder routes `/events/new` and `/events` with `ProtectedRoute`.
-- [ ] Run `npm.cmd run test` -> PASS.
+- [x] Write failing test in `routes.test.ts` asserting `/login` route exists and protected routes redirect unauthenticated users.
+- [x] Implement `LoginPage.tsx` with Google popup button and error display (including allowlist 403 rejection message).
+- [x] Implement `ProtectedRoute.tsx` redirecting to `/login?next=...`.
+- [x] Wrap placeholder routes `/events/new` and `/events` with `ProtectedRoute`.
+- [x] Run `npm.cmd run test` -> PASS.
 
 ### T6 — Header Account Bar & API Client Token Injection
 
@@ -101,7 +101,7 @@
 **Interfaces:**
 - Produces: Header account bar with user email and Sign Out; `apiFetch` with automatic Bearer token support.
 
-- [ ] Write test verifying `apiFetch` adds `Authorization: Bearer <token>` when token is provided.
-- [ ] Implement token injection in `client.ts`.
-- [ ] Update `SiteHeader.tsx` to render user email and Sign Out button when authenticated on protected pages.
-- [ ] Run `npm.cmd run test`, `npm.cmd run lint`, `npm.cmd run build` -> all PASS.
+- [x] Write test verifying `apiFetch` adds `Authorization: Bearer <token>` when token is provided.
+- [x] Implement token injection in `client.ts`.
+- [x] Update `SiteHeader.tsx` to render user email and Sign Out button when authenticated on protected pages.
+- [x] Run `npm.cmd run test`, `npm.cmd run lint`, `npm.cmd run build` -> all PASS.

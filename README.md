@@ -6,20 +6,18 @@ A lightweight, robust seminar registration and ticketing system built with a **F
 
 ## 1. Prerequisites
 
-Before getting started, make sure you have the following installed on your machine:
-
-- **Python 3.14+**: Available on system PATH.
-- **uv**: Fast Python package and environment manager (`pip install uv` or via standalone installer).
-- **Node.js**: v20+ or v22+ (LTS recommended) and `npm`. On Windows, execute npm via `npm.cmd`.
-- **MySQL Server 8.0+**: Configured with InnoDB and `utf8mb4` character set (required starting in WS2; WS1 tests run purely in-memory without a live MySQL server).
+- **uv 0.12+** — creates the Python environment and installs pinned dependencies. On this Windows setup `py.exe` is blocked, so use `uv` instead of `python`/`py`.
+- **Python 3.14** — provisioned by `uv venv --python 3.14`.
+- **Node.js 24 / npm 11** — use `npm.cmd` on Windows; `npm.ps1` may be blocked by execution policy.
+- **MySQL Server 8.0+** — InnoDB and `utf8mb4`. Required from WS2 onward; WS1 unit tests need no live database.
 
 ---
 
 ## 2. Backend Setup & Execution
 
-All backend commands are executed from the `backend/` directory.
+All backend commands run from `backend/`.
 
-### Setup Virtual Environment & Dependencies
+### 2.1 Create the environment
 
 ```powershell
 cd backend
@@ -27,134 +25,146 @@ uv venv --python 3.14 .venv
 uv pip install -r requirements-dev.txt --python .venv
 ```
 
-### Environment Configuration
-
-Copy the example configuration to `.env`:
+### 2.2 Configure environment
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Review and adjust variables in `.env` as needed. The default placeholders allow WS1 tests and health check endpoints to run immediately.
+Review the values in `.env`. The placeholders are enough for WS1 tests and the health endpoint.
 
-### Run Tests
+### 2.3 Prepare MySQL (WS2+)
 
-Execute the pytest suite using Python within the virtual environment:
+Create both databases in MySQL Workbench:
+
+```sql
+CREATE DATABASE seminar_registration CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE seminar_registration_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+Apply the initial revision and confirm the migration head:
+
+```powershell
+.venv\Scripts\python -m alembic upgrade head
+.venv\Scripts\python -m alembic heads
+```
+
+### 2.4 Run tests
 
 ```powershell
 .venv\Scripts\python -m pytest
 ```
 
-### Verify Alembic Migrations
-
-Verify that Alembic is configured with zero active revisions:
-
-```powershell
-.venv\Scripts\python -m alembic heads
-```
-
-### Start the Development Server
+### 2.5 Start the development server
 
 ```powershell
 .venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
 ```
 
-Verify backend health at [http://localhost:8000/health](http://localhost:8000/health) (returns `{"status":"ok"}`). Interactive API documentation is available at [http://localhost:8000/docs](http://localhost:8000/docs).
+Verify health at [http://localhost:8000/health](http://localhost:8000/health) (returns `{"status":"ok"}`). Interactive API docs are at [http://localhost:8000/docs](http://localhost:8000/docs).
 
 ---
 
 ## 3. Frontend Setup & Execution
 
-All frontend commands are executed from the `frontend/` directory using `npm.cmd` on Windows.
+All frontend commands run from `frontend/` using `npm.cmd` on Windows.
 
-### Install Dependencies
+### 3.1 Install dependencies
 
 ```powershell
 cd frontend
 npm.cmd install
 ```
 
-### Environment Configuration
-
-Copy the example configuration to `.env`:
+### 3.2 Configure environment
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-The default `VITE_API_BASE_URL` points to `http://localhost:8000`.
+`VITE_API_BASE_URL` defaults to `http://localhost:8000`.
 
-### Run Tests (Vitest)
-
-Run the frontend test suite:
+### 3.3 Run tests, lint, and build
 
 ```powershell
 npm.cmd run test
-```
-
-### Code Quality (Linting)
-
-Run ESLint across the frontend codebase:
-
-```powershell
 npm.cmd run lint
-```
-
-### Typecheck & Build
-
-Run the TypeScript compiler and Vite production build:
-
-```powershell
 npm.cmd run build
 ```
 
-### Start the Development Server
+### 3.4 Start the development server
 
 ```powershell
 npm.cmd run dev
 ```
 
-The frontend will be available at [http://localhost:5173](http://localhost:5173). Available routes:
-- `/`: Home page
-- `/e/:slug`: Public event registration placeholder
-- `*`: Not Found page
+The frontend is available at [http://localhost:5173](http://localhost:5173). Routes:
+
+| Route | Purpose |
+|---|---|
+| `/` | Landing page with Create Event / View Events CTAs |
+| `/events/new` | Create Event placeholder (WS4) |
+| `/events` | View Events placeholder (WS4) |
+| `/e/:slug` | Public event registration placeholder (WS5) |
+| `*` | Not Found |
 
 ---
 
-## 4. Environment Variables Reference
+## 4. Firebase Setup (WS3)
+
+Firebase supplies organizer identity only; organizer records remain in MySQL.
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a project and enable **Authentication → Sign-in method → Google**. Keep `localhost` in Authorized domains.
+2. Register a Web app (`</>`) and copy its config into `frontend/.env` as `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID` (plus optional storage/messaging IDs).
+3. In **Project settings → Service accounts**, generate a private key. Save it outside git, or under `backend/credentials/`, and point `FIREBASE_SERVICE_ACCOUNT_JSON` in `backend/.env` to that file path (or paste the raw JSON on one line).
+4. Set `ORGANIZER_ALLOWLIST` to the verified Google emails allowed to sign in.
+
+> Keep the service-account JSON out of git. If you place it under `backend/credentials/`, add that folder to `.gitignore`.
+
+---
+
+## 5. Environment Variables Reference
 
 ### Backend (`backend/.env`)
 
 | Variable | Required | Description | Example / Default | Consuming Workstream |
 |---|---|---|---|---|
-| `DATABASE_URL` | Yes | SQLAlchemy database connection string (MySQL 8 + PyMySQL) | `mysql+pymysql://app_user:secret@127.0.0.1:3306/seminar_registration?charset=utf8mb4` | WS1, WS2, WS8 |
-| `TEST_DATABASE_URL` | Yes | Dedicated test database URL. **Must** end with `seminar_registration_test` | `mysql+pymysql://app_user:secret@127.0.0.1:3306/seminar_registration_test?charset=utf8mb4` | WS1, WS2 tests |
-| `CORS_ORIGINS` | Yes | Comma-separated list of allowed origins (`http(s)://host[:port]`). Wildcard `*` is strictly forbidden. | `http://127.0.0.1:5173,http://localhost:5173` | WS1 |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` | No | Path or raw JSON string for Firebase Admin SDK service account | `credentials/firebase-service-account.json` | WS3 |
-| `ORGANIZER_ALLOWLIST` | No | Comma-separated list of organizer email addresses allowed to sign in | `organizer@example.com` | WS3 |
-| `UPLOAD_DIR` | No | Local filesystem path for storing generated attendee QR code images | `uploads/qrcodes` | WS4 |
-| `RESEND_API_KEY` | No | API key for Resend email delivery | `re_placeholder_api_key` | WS5 |
-| `RESEND_FROM` | No | From email address for transactional ticket emails | `tickets@example.com` | WS5 |
-| `APP_BASE_URL` | No | Public base URL used when constructing attendee ticket and event links | `http://127.0.0.1:5173` | WS5 |
+| `DATABASE_URL` | Yes | SQLAlchemy connection string for MySQL 8 + PyMySQL | `mysql+pymysql://app_user:change_me@127.0.0.1:3306/seminar_registration?charset=utf8mb4` | WS1, WS2, WS8 |
+| `TEST_DATABASE_URL` | Yes | Dedicated test connection; database name must be exactly `seminar_registration_test` | `mysql+pymysql://app_user:change_me@127.0.0.1:3306/seminar_registration_test?charset=utf8mb4` | WS1, WS2 |
+| `CORS_ORIGINS` | Yes | Comma-separated `http(s)://host[:port]` origins; wildcard `*` is forbidden | `http://127.0.0.1:5173,http://localhost:5173` | WS1 |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | WS3 | Service-account JSON path or raw JSON string for Firebase Admin | `credentials/firebase-service-account.json` | WS3 |
+| `ORGANIZER_ALLOWLIST` | WS3 | Comma-separated verified organizer emails | `organizer@example.com` | WS3 |
+| `UPLOAD_DIR` | WS4 | Local directory for generated QR images | `uploads/qrcodes` | WS4 |
+| `RESEND_API_KEY` | WS5 | Resend API key | `re_placeholder_api_key` | WS5 |
+| `RESEND_FROM` | WS5 | From address for ticket emails | `tickets@example.com` | WS5 |
+| `APP_BASE_URL` | WS5 | Public base URL for ticket and event links | `http://127.0.0.1:5173` | WS5 |
 
 ### Frontend (`frontend/.env`)
 
-| Variable | Required | Description | Example / Default |
-|---|---|---|---|
-| `VITE_API_BASE_URL` | Yes | Base URL of the backend API service | `http://localhost:8000` |
+| Variable | Required | Description | Example / Default | Consuming Workstream |
+|---|---|---|---|---|
+| `VITE_API_BASE_URL` | Yes | Base URL of the backend API | `http://localhost:8000` | WS1 |
+| `VITE_FIREBASE_API_KEY` | WS3 | Firebase Web app API key (public config) | `placeholder-api-key` | WS3 |
+| `VITE_FIREBASE_AUTH_DOMAIN` | WS3 | Firebase auth domain | `seminar-registration-dev.firebaseapp.com` | WS3 |
+| `VITE_FIREBASE_PROJECT_ID` | WS3 | Firebase project ID | `seminar-registration-dev` | WS3 |
+| `VITE_FIREBASE_APP_ID` | WS3 | Firebase Web app ID | `1:000000000000:web:0000000000000000` | WS3 |
 
 ---
 
-## 5. Specification & Documentation
+## 6. Specification & Documentation
 
-The architecture and implementation specifications are versioned in `specs/`:
+### Governance
 
-- [Constitution](specs/constitution.md): Core architectural axioms, security standards, and non-negotiables.
-- [Tech Stack](specs/tech-stack.md): Ratified technology choices, pinned versions, and layer boundaries.
-- [Roadmap](specs/roadmap.md): Milestone and workstream breakdown.
-- [WS1 Foundation Feature Suite](specs/feature/2026-11-26-ws1-foundation/):
-  - [Specification](specs/feature/2026-11-26-ws1-foundation/specification.md): User stories, functional and non-functional requirements.
-  - [Plan](specs/feature/2026-11-26-ws1-foundation/plan.md): Day-by-day implementation breakdown.
-  - [Implementation](specs/feature/2026-11-26-ws1-foundation/implementation.md): Technical architecture, error models, and file layout.
-  - [Task Brief](specs/feature/2026-11-26-ws1-foundation/task.md): Workstream execution briefs.
-  - [Validation](specs/feature/2026-11-26-ws1-foundation/validation.md): Automated test matrix, reference fixtures, and QA runbook.
+- [Constitution](specs/constitution.md) — architectural axioms, security standards, and non-negotiables.
+- [Tech Stack](specs/tech-stack.md) — ratified versions, layer boundaries, and tooling.
+- [Roadmap](specs/roadmap.md) — milestones and workstreams.
+- [Mission](specs/mission.md) — product scope and personas.
+- [Living Record](specs/context.md) — implemented features, verification evidence, and handoffs.
+
+### Feature suites
+
+| Suite | Specification | Plan | Implementation | Task | Validation |
+|---|---|---|---|---|---|
+| [WS1 Foundation](specs/feature/2026-11-26-ws1-foundation/) | [spec](specs/feature/2026-11-26-ws1-foundation/specification.md) | [plan](specs/feature/2026-11-26-ws1-foundation/plan.md) | [impl](specs/feature/2026-11-26-ws1-foundation/implementation.md) | [task](specs/feature/2026-11-26-ws1-foundation/task.md) | [validate](specs/feature/2026-11-26-ws1-foundation/validation.md) |
+| [Landing Page UI](specs/feature/2026-11-26-landing-page-ui/) | [spec](specs/feature/2026-11-26-landing-page-ui/specification.md) | [plan](specs/feature/2026-11-26-landing-page-ui/plan.md) | [impl](specs/feature/2026-11-26-landing-page-ui/implementation.md) | [task](specs/feature/2026-11-26-landing-page-ui/task.md) | [validate](specs/feature/2026-11-26-landing-page-ui/validation.md) |
+| [WS2 Data Layer](specs/feature/2026-11-27-ws2-data-layer/) | [spec](specs/feature/2026-11-27-ws2-data-layer/specification.md) | [plan](specs/feature/2026-11-27-ws2-data-layer/plan.md) | [impl](specs/feature/2026-11-27-ws2-data-layer/implementation.md) | [task](specs/feature/2026-11-27-ws2-data-layer/task.md) | [validate](specs/feature/2026-11-27-ws2-data-layer/validation.md) |
