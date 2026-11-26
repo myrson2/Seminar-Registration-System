@@ -93,4 +93,10 @@ def register_exception_handlers(app: FastAPI) -> None:
             request.url.path,
             exc.__class__.__name__,
         )
-        return envelope(500, "internal_error", "Internal server error")
+        response = envelope(500, "internal_error", "Internal server error")
+        origin = request.headers.get("origin")
+        settings = getattr(request.app.state, "settings", None)
+        if origin and settings and origin in settings.cors_origins:
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Vary"] = "Origin"
+        return response
