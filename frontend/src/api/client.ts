@@ -23,6 +23,31 @@ export class ApiError extends Error {
   }
 }
 
+export function parseApiError(status: number, body: unknown): ApiError {
+  if (
+    body !== null &&
+    typeof body === "object" &&
+    "code" in body &&
+    typeof (body as Record<string, unknown>).code === "string" &&
+    "message" in body &&
+    typeof (body as Record<string, unknown>).message === "string"
+  ) {
+    const errorBody = body as ApiErrorBody;
+    return new ApiError(
+      status,
+      errorBody.code,
+      errorBody.message,
+      errorBody.details
+    );
+  }
+
+  return new ApiError(
+    status,
+    "unknown_error",
+    `Request failed with status ${status}`
+  );
+}
+
 export async function apiFetch<T>(
   path: string,
   init?: RequestInit
@@ -59,28 +84,7 @@ export async function apiFetch<T>(
       // Non-JSON response
     }
 
-    if (
-      body !== null &&
-      typeof body === "object" &&
-      "code" in body &&
-      typeof (body as Record<string, unknown>).code === "string" &&
-      "message" in body &&
-      typeof (body as Record<string, unknown>).message === "string"
-    ) {
-      const errorBody = body as ApiErrorBody;
-      throw new ApiError(
-        response.status,
-        errorBody.code,
-        errorBody.message,
-        errorBody.details
-      );
-    }
-
-    throw new ApiError(
-      response.status,
-      "unknown_error",
-      `Request failed with status ${response.status}`
-    );
+    throw parseApiError(response.status, body);
   }
 
   if (response.status === 204) {

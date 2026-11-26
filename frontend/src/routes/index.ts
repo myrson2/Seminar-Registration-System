@@ -1,0 +1,29 @@
+export { default as LandingPage } from './LandingPage';
+export { default as PlaceholderPage } from './PlaceholderPage';
+
+export interface RouteItem {
+  path: string;
+  title: string;
+  isPlaceholder?: boolean;
+}
+
+export const ROUTES = {
+  HOME: '/',
+  CREATE_EVENT: '/events/new',
+  VIEW_EVENTS: '/events',
+  PUBLIC_EVENT: '/e/:slug',
+  NOT_FOUND: '*',
+} as const;
+
+export const CTA_TARGETS = {
+  CREATE_EVENT: '/events/new',
+  VIEW_EVENTS: '/events',
+} as const;
+
+export const appRoutes: RouteItem[] = [
+  { path: ROUTES.HOME, title: 'Landing' },
+  { path: ROUTES.CREATE_EVENT, title: 'Create Event', isPlaceholder: true },
+  { path: ROUTES.VIEW_EVENTS, title: 'View Events', isPlaceholder: true },
+  { path: ROUTES.PUBLIC_EVENT, title: 'Public Event', isPlaceholder: true },
+  { path: ROUTES.NOT_FOUND, title: 'Not Found', isPlaceholder: true },
+];
