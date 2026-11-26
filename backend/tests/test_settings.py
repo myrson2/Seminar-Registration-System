@@ -1,0 +1,67 @@
+import pytest
+from pydantic import ValidationError
+
+from app.core.config import Settings
+
+
+def test_cors_origins_comma_separated() -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url="mysql+pymysql://u:p@db/x",
+        cors_origins="http://a.test, https://b.test",
+    )
+    assert settings.cors_origins == ["http://a.test", "https://b.test"]
+
+
+def test_cors_rejects_wildcard() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            database_url="mysql+pymysql://u:p@db/x",
+            cors_origins="*",
+        )
+
+
+def test_cors_rejects_empty() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            database_url="mysql+pymysql://u:p@db/x",
+            cors_origins="",
+        )
+
+
+def test_cors_rejects_trailing_slash() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            database_url="mysql+pymysql://u:p@db/x",
+            cors_origins="http://a.test/",
+        )
+
+
+def test_cors_rejects_path() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            database_url="mysql+pymysql://u:p@db/x",
+            cors_origins="http://a.test/app",
+        )
+
+
+def test_database_url_required() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,  # type: ignore[call-arg]
+            cors_origins="http://a.test",
+        )
+
+
+def test_extra_env_ignored() -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url="mysql+pymysql://u:p@db/x",
+        cors_origins="http://a.test",
+        unknown_future_key="ignored",  # type: ignore[call-arg]
+    )
+    assert settings.database_url == "mysql+pymysql://u:p@db/x"

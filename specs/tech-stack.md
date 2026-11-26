@@ -61,7 +61,9 @@
 
 ## Environment & tooling notes
 
-- Python: use `py` (the `python` alias is a Store stub). Create the venv with `py -m venv .venv`.
+- Python: create the venv with `uv venv --python 3.14 .venv` and install with
+  `uv pip install -r requirements-dev.txt --python .venv`. Run tools via
+  `.venv\Scripts\python -m <tool>`. `uv sync` is not used (deps live in pinned requirements files).
 - npm: `npm.ps1` is blocked by execution policy — use `npm.cmd` or set `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 - MySQL client: add `C:\Program Files\MySQL\MySQL Server 8.0\bin` to PATH.
 - Commit lockfiles (`package-lock.json`, pinned Python requirements).

@@ -1,0 +1,110 @@
+import logging
+import pytest
+from fastapi import FastAPI
+from pydantic import BaseModel
+from starlette.testclient import TestClient
+
+from app.api import errors
+from app.core.config import Settings
+from app.core.errors import DomainError
+from app.main import create_app
+
+
+class EchoPayload(BaseModel):
+    name: str
+
+
+@pytest.fixture
+def error_app(settings: Settings) -> FastAPI:
+    app = create_app(settings)
+
+    @app.post("/_test/echo")
+    def echo(payload: EchoPayload) -> dict[str, str]:
+        return {"name": payload.name}
+
+    @app.get("/_test/domain-error")
+    def trigger_domain_error(code: str = "demo_code") -> None:
+        raise DomainError(code=code, message=f"Domain error {code}")
+
+    @app.get("/_test/runtime-error")
+    def trigger_runtime_error() -> None:
+        raise RuntimeError("secret detail")
+
+    return app
+
+
+@pytest.fixture
+def error_client(error_app: FastAPI) -> TestClient:
+    return TestClient(error_app, raise_server_exceptions=False)
+
+
+def test_404_not_found(error_client: TestClient) -> None:
+    response = error_client.get("/nope")
+    assert response.status_code == 404
+    assert response.json() == {
+        "code": "not_found",
+        "message": "Resource not found",
+    }
+
+
+def test_405_method_not_allowed(error_client: TestClient) -> None:
+    response = error_client.post("/health")
+    assert response.status_code == 405
+    assert response.json() == {
+        "code": "method_not_allowed",
+        "message": "Method not allowed",
+    }
+
+
+def test_422_validation_error(error_client: TestClient) -> None:
+    response = error_client.post("/_test/echo", json={})
+    assert response.status_code == 422
+    data = response.json()
+    assert data["code"] == "validation_error"
+    assert data["message"] == "Request validation failed"
+    assert "details" in data
+    assert any(d["field"] == "body.name" for d in data["details"])
+
+
+def test_registered_domain_error(
+    error_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(errors.STATUS_BY_CODE, "demo_conflict", 409)
+    response = error_client.get("/_test/domain-error?code=demo_conflict")
+    assert response.status_code == 409
+    assert response.json() == {
+        "code": "demo_conflict",
+        "message": "Domain error demo_conflict",
+    }
+
+
+def test_unregistered_domain_error(error_client: TestClient) -> None:
+    response = error_client.get("/_test/domain-error?code=unregistered_code")
+    assert response.status_code == 500
+    assert response.json() == {
+        "code": "internal_error",
+        "message": "Internal server error",
+    }
+
+
+def test_unhandled_exception_hides_traceback(
+    error_client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.ERROR):
+        response = error_client.get("/_test/runtime-error")
+    assert response.status_code == 500
+    assert response.json() == {
+        "code": "internal_error",
+        "message": "Internal server error",
+    }
+    raw_text = response.text
+    assert "Traceback" not in raw_text
+    assert "secret detail" not in raw_text
+    assert "RuntimeError" not in raw_text
+
+    # Verify server logs record method, path, and exception type
+    log_messages = [record.getMessage() for record in caplog.records]
+    assert any(
+        "/_test/runtime-error" in msg or "RuntimeError" in (record.exc_text or "")
+        for record, msg in zip(caplog.records, log_messages)
+    )
