@@ -31,10 +31,10 @@
 **Interfaces:**
 - Produces: `Settings.firebase_service_account_json`, `Settings.organizer_allowlist`, status mapping `organizer_not_allowed -> 403`.
 
-- [ ] Write failing test in `test_settings.py` verifying `organizer_allowlist` comma-splitting, trimming, and lowercasing.
-- [ ] Implement settings additions in `app/core/config.py`.
-- [ ] Register `STATUS_BY_CODE["organizer_not_allowed"] = 403` in `app/api/errors.py`.
-- [ ] Run pytest -> PASS.
+- [x] Write failing test in `test_settings.py` verifying `organizer_allowlist` comma-splitting, trimming, and lowercasing.
+- [x] Implement settings additions in `app/core/config.py`.
+- [x] Register `STATUS_BY_CODE["organizer_not_allowed"] = 403` in `app/api/errors.py`.
+- [x] Run pytest -> PASS.
 
 ### T2 — Pure Allowlist & Token Verification Helpers
 
@@ -42,13 +42,13 @@
 **Interfaces:**
 - Produces: `check_allowlist(email: str, allowlist: list[str]) -> bool`, `verify_firebase_token(token: str) -> dict`.
 
-- [ ] Write failing tests for `check_allowlist`:
+- [x] Write failing tests for `check_allowlist`:
   - Empty allowlist allows any email.
   - Non-empty allowlist checks normalized email.
   - Whitespace and case-insensitive matching.
-- [ ] Implement `check_allowlist` in `app/core/auth.py`.
-- [ ] Implement lazy `get_firebase_app()` and `verify_firebase_token` in `app/core/firebase.py`.
-- [ ] Run pytest -> PASS.
+- [x] Implement `check_allowlist` in `app/core/auth.py`.
+- [x] Implement lazy `get_firebase_app()` and `verify_firebase_token` in `app/core/firebase.py`.
+- [x] Run pytest -> PASS.
 
 ### T3 — `get_current_organizer` Dependency & `GET /api/auth/me`
 
@@ -56,16 +56,16 @@
 **Interfaces:**
 - Produces: `get_current_organizer(request, db)` dependency, router `router` with `GET /api/auth/me`.
 
-- [ ] Write failing API tests:
+- [x] Write failing API tests:
   - Missing `Authorization` header -> 401 `invalid_token`.
   - Malformed header (not Bearer) -> 401 `invalid_token`.
   - `email_verified=False` in token claims -> 401 `invalid_token`.
   - Email not in `ORGANIZER_ALLOWLIST` -> 403 `organizer_not_allowed`.
   - Valid token -> upserts `Organizer` in DB and returns 200 `{ "id": int, "email": str }`.
   - Idempotency: calling `GET /api/auth/me` twice updates `updated_at` without duplicating rows.
-- [ ] Implement `get_current_organizer` in `app/core/auth.py` and route in `app/api/auth.py`.
-- [ ] Mount `auth_router` in `app/main.py` under `/api`.
-- [ ] Run pytest -> PASS.
+- [x] Implement `get_current_organizer` in `app/core/auth.py` and route in `app/api/auth.py`.
+- [x] Mount `auth_router` in `app/main.py` under `/api`.
+- [x] Run pytest -> PASS.
 
 ---
 

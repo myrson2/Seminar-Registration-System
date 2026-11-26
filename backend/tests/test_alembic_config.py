@@ -11,9 +11,9 @@ def test_alembic_sqlalchemy_url_is_blank() -> None:
     assert url == "" or url is None, "sqlalchemy.url in alembic.ini must be blank"
 
 
-def test_alembic_zero_revisions() -> None:
+def test_alembic_revisions() -> None:
     alembic_ini_path = Path(__file__).resolve().parents[1] / "alembic.ini"
     config = Config(str(alembic_ini_path))
     script = ScriptDirectory.from_config(config)
     heads = script.get_heads()
-    assert heads == [], f"Expected 0 revisions in alembic, found: {heads}"
+    assert heads == ["001"], f"Expected ['001'] in alembic heads, found: {heads}"

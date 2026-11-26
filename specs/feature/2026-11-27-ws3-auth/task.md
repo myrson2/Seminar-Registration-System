@@ -21,9 +21,9 @@ Today you implement the core authentication gateway (`get_current_organizer`) an
 - Test: `backend/tests/test_settings.py`
 
 **Edge cases to cover:**
-- [ ] `ORGANIZER_ALLOWLIST` parses comma-separated string, trimming spaces and lowercasing.
-- [ ] Empty `ORGANIZER_ALLOWLIST` parses to `[]`.
-- [ ] Status mapping `STATUS_BY_CODE["organizer_not_allowed"] = 403`.
+- [x] `ORGANIZER_ALLOWLIST` parses comma-separated string, trimming spaces and lowercasing.
+- [x] Empty `ORGANIZER_ALLOWLIST` parses to `[]`.
+- [x] Status mapping `STATUS_BY_CODE["organizer_not_allowed"] = 403`.
 
 ## Task 2 — Pure Allowlist & Token Verifier
 
@@ -35,9 +35,9 @@ Today you implement the core authentication gateway (`get_current_organizer`) an
 - Test: `backend/tests/test_auth_unit.py`
 
 **Edge cases to cover:**
-- [ ] Empty allowlist permits all emails.
-- [ ] Populated allowlist permits case-insensitive matching (`"User@Test.com "` matches `"user@test.com"`).
-- [ ] Populated allowlist rejects unauthorized email.
+- [x] Empty allowlist permits all emails.
+- [x] Populated allowlist permits case-insensitive matching (`"User@Test.com "` matches `"user@test.com"`).
+- [x] Populated allowlist rejects unauthorized email.
 
 ## Task 3 — `get_current_organizer` & `GET /api/auth/me`
 
@@ -50,15 +50,15 @@ Today you implement the core authentication gateway (`get_current_organizer`) an
 - Test: `backend/tests/test_auth_api.py`
 
 **Edge cases to cover:**
-- [ ] Missing header -> 401 `invalid_token`.
-- [ ] Malformed header -> 401 `invalid_token`.
-- [ ] Token with `email_verified=False` -> 401 `invalid_token`.
-- [ ] Token with email not in allowlist -> 403 `organizer_not_allowed`.
-- [ ] Valid token -> inserts row in `organizers`, returns 200 `{ "id": 1, "email": "..." }`.
-- [ ] Repeated calls with same `firebase_uid` -> updates existing row, does not duplicate.
+- [x] Missing header -> 401 `invalid_token`.
+- [x] Malformed header -> 401 `invalid_token`.
+- [x] Token with `email_verified=False` -> 401 `invalid_token`.
+- [x] Token with email not in allowlist -> 403 `organizer_not_allowed`.
+- [x] Valid token -> inserts row in `organizers`, returns 200 `{ "id": 1, "email": "..." }`.
+- [x] Repeated calls with same `firebase_uid` -> updates existing row, does not duplicate.
 
 ## Day 1 Definition of Done
 
-- [ ] All tests in `backend/tests/test_auth_api.py` pass.
-- [ ] Full backend pytest suite passes with 0 regressions.
-- [ ] No git commits made.
+- [x] All tests in `backend/tests/test_auth_api.py` pass.
+- [x] Full backend pytest suite passes with 0 regressions.
+- [x] No git commits made.

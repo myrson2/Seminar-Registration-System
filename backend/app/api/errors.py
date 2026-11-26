@@ -10,7 +10,10 @@ from app.core.errors import DomainError
 
 logger = logging.getLogger(__name__)
 
-STATUS_BY_CODE: dict[str, int] = {}
+STATUS_BY_CODE: dict[str, int] = {
+    "invalid_token": 401,
+    "organizer_not_allowed": 403,
+}
 
 HTTP_CODE = {
     400: "bad_request",
@@ -39,6 +42,8 @@ def register_exception_handlers(app: FastAPI) -> None:
             return envelope(404, "not_found", "Resource not found")
         if exc.status_code == 405:
             return envelope(405, "method_not_allowed", "Method not allowed")
+        if exc.status_code == 401 and exc.detail == "invalid_token":
+            return envelope(401, "invalid_token", "Invalid or missing authentication token")
 
         code = HTTP_CODE.get(exc.status_code, "http_error")
         message = (

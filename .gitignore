@@ -1,3 +1,9 @@
+# Credentials & secrets
+backend/secrets/
+secrets/
+*.service-account.json
+*firebase-adminsdk*.json
+
 # Environment variables
 .env
 *.env

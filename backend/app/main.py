@@ -2,7 +2,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
-from app.api import health
+from app.api import auth, health
 from app.api.errors import register_exception_handlers
 from app.core.config import Settings, get_settings
 
@@ -27,6 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
 
     api_router = APIRouter(prefix="/api")
+    api_router.include_router(auth.router)
     app.include_router(api_router)
 
     return app

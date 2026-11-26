@@ -65,3 +65,47 @@ def test_extra_env_ignored() -> None:
         unknown_future_key="ignored",  # type: ignore[call-arg]
     )
     assert settings.database_url == "mysql+pymysql://u:p@db/x"
+
+
+def test_organizer_allowlist_parsing_and_normalization() -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url="mysql+pymysql://u:p@db/x",
+        cors_origins="http://a.test",
+        organizer_allowlist=" Alice@example.com , Bob@Example.Com,  ",
+    )
+    assert settings.organizer_allowlist == ["alice@example.com", "bob@example.com"]
+
+
+def test_organizer_allowlist_empty_or_none() -> None:
+    settings_empty = Settings(
+        _env_file=None,
+        database_url="mysql+pymysql://u:p@db/x",
+        cors_origins="http://a.test",
+        organizer_allowlist="",
+    )
+    assert settings_empty.organizer_allowlist == []
+
+    settings_default = Settings(
+        _env_file=None,
+        database_url="mysql+pymysql://u:p@db/x",
+        cors_origins="http://a.test",
+    )
+    assert settings_default.organizer_allowlist == []
+
+
+def test_firebase_service_account_json_optional() -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url="mysql+pymysql://u:p@db/x",
+        cors_origins="http://a.test",
+    )
+    assert settings.firebase_service_account_json is None
+
+    settings_configured = Settings(
+        _env_file=None,
+        database_url="mysql+pymysql://u:p@db/x",
+        cors_origins="http://a.test",
+        firebase_service_account_json="/path/to/sa.json",
+    )
+    assert settings_configured.firebase_service_account_json == "/path/to/sa.json"

@@ -13,6 +13,16 @@ class Settings(BaseSettings):
 
     database_url: str
     cors_origins: Annotated[list[str], NoDecode]
+    firebase_service_account_json: str | None = None
+    organizer_allowlist: Annotated[list[str], NoDecode] = []
+
+    @field_validator("organizer_allowlist", mode="before")
+    @classmethod
+    def split_allowlist(cls, v: str | list[str] | None) -> list[str]:
+        if not v:
+            return []
+        items = [e.strip().lower() for e in (v.split(",") if isinstance(v, str) else v) if e.strip()]
+        return items
 
     @field_validator("cors_origins", mode="before")
     @classmethod
