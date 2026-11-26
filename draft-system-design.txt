@@ -1,0 +1,418 @@
+Title: Seminar Registration System
+Description: 
+    - A system that handles a register system for seminar programs to help user/organizers to record their potential attendies properly. 
+
+Initial System Design
+
+Technical Stack
+frontend: React + typescript, vanilla css
+    - applying react js as a frontend framework makes a reusable components so it can easy debug the frontend, while applying typescript for api endpoints enabling data constraints. 
+backend: fastapi 
+    - builds fast for api endpoints and validations using pydantic modelling, and orms like sqlalchemy and alembic migrations for better scaling of databases. 
+database: mysql 
+    - the project requires better relational entities for such like attendies should be recorded to the event that he is registered on, and when that attendie registers it must logged to that event, otherwise it will show some error handling. 
+
+Core functionalities
+
+Expectations: It will worked with only 100 students at max since this project is for demo only. And dont really expect for request times. Maybe standard one. 
+
+Main Use Cases: 
+
+1. User can create/update event, for storing details of the event after that it will generate some link tied to it so when users click it, it will redirect to the page where the event is created. 
+2. User also can register to the event, after it registers, there will be a confirmation of email that shows the event details and then the qr code for logging in to the event. 
+3. Event master (user that creates a event) have the check-in system where the it can scan the qr-code if it matches to the database, it will log unless not. 
+
+Data Model: 
+1. User, subtypes: Event_master and Attendie
+2. Event
+3. List
+
+API Design
+
+Conventions
+
+- Base path: /api
+- Public base path: /api/public
+- Static QR files: /uploads/qr/{token}.png
+- Request/response format: application/json
+- Authentication: organizer endpoints require "Authorization: Bearer <Firebase ID token>".
+  The token is verified server-side with firebase-admin; tokens are never stored in MySQL.
+- Public endpoints require no authentication.
+- Entity names follow the approved design in specs/: organizers, events, registrations.
+  The original data-model notes above are superseded by specs/constitution.md.
+- Times use ISO 8601 local datetime, e.g. "2026-12-01T09:00:00".
+- Ownership: an organizer can only access their own events. Non-owned resources return 404
+  to avoid leaking existence.
+- Error body:
+
+  {
+    "code": "string",
+    "message": "string"
+  }
+
+- Validation errors return 422 with code "validation_error"; field-level details may be
+  included in a "details" array.
+
+Endpoint Summary
+
+Authentication
+  GET    /api/auth/me
+
+Public
+  GET    /api/public/events/{slug}
+  POST   /api/public/events/{slug}/registrations
+
+Organizer - events
+  POST   /api/events
+  GET    /api/events
+  GET    /api/events/{event_id}
+  PATCH  /api/events/{event_id}
+  POST   /api/events/{event_id}/open
+  POST   /api/events/{event_id}/close
+
+Organizer - registrations and check-in
+  GET    /api/events/{event_id}/registrations
+  POST   /api/events/{event_id}/registrations/{registration_id}/resend-email
+  POST   /api/events/{event_id}/check-in
+
+Operational
+  GET    /health
+
+Detailed Endpoints
+
+1) GET /api/auth/me
+
+   Auth: organizer
+   Purpose: verify the Firebase ID token, upsert the organizers row, return the profile.
+
+   Response 200:
+   {
+     "id": 1,
+     "email": "organizer@example.com"
+   }
+
+   Errors:
+     401 invalid_token - missing, expired, or malformed Firebase token
+     403 organizer_not_allowed - verified email is not in ORGANIZER_ALLOWLIST (if set)
+
+2) GET /api/public/events/{slug}
+
+   Auth: public
+   Purpose: render the public registration page for an event.
+
+   Response 200:
+   {
+     "slug": "k7f2q9ab",
+     "title": "Research Seminar",
+     "description": "A seminar on research methods.",
+     "location": "Room 101",
+     "starts_at": "2026-12-01T09:00:00",
+     "ends_at": "2026-12-01T12:00:00",
+     "status": "open",
+     "capacity": 100,
+     "registered_count": 42,
+     "slots_left": 58,
+     "is_accepting": true
+   }
+
+   Errors:
+     404 event_not_found
+
+3) POST /api/public/events/{slug}/registrations
+
+   Auth: public
+   Purpose: register an attendee, generate a unique QR, and send the confirmation email.
+
+   Request:
+   {
+     "full_name": "Jane Doe",
+     "email": "jane@example.com",
+     "organization": "Example University",
+     "contact_number": "+639171234567"
+   }
+
+   Response 201:
+   {
+     "id": 123,
+     "event_slug": "k7f2q9ab",
+     "full_name": "Jane Doe",
+     "email": "jane@example.com",
+     "qr_token": "3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b",
+     "qr_url": "http://localhost:8000/uploads/qr/3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b.png",
+     "email_status": "sent",
+     "registered_at": "2026-11-23T10:15:00"
+   }
+
+   Errors:
+     404 event_not_found
+     409 already_registered - email already registered for this event; QR is NOT returned
+     409 event_closed
+     409 event_full
+     422 validation_error
+
+   Notes:
+     - Email is trimmed and lowercased.
+     - Uniqueness is enforced on (event_id, email).
+     - The QR is generated once and reused for resends.
+     - If email delivery fails, the registration is still created; email_status is "failed"
+       or "skipped" when no Resend key is configured.
+     - Only this first successful response exposes the QR; duplicates never do.
+
+4) GET /uploads/qr/{token}.png
+
+   Auth: public (the token is the capability)
+   Response 200: image/png
+   Errors: 404
+
+5) POST /api/events
+
+   Auth: organizer
+   Purpose: create an event and generate its shareable slug.
+
+   Request:
+   {
+     "title": "Research Seminar",
+     "description": "A seminar on research methods.",
+     "location": "Room 101",
+     "starts_at": "2026-12-01T09:00:00",
+     "ends_at": "2026-12-01T12:00:00",
+     "capacity": 100
+   }
+
+   Response 201:
+   {
+     "id": 1,
+     "slug": "k7f2q9ab",
+     "title": "Research Seminar",
+     "description": "A seminar on research methods.",
+     "location": "Room 101",
+     "starts_at": "2026-12-01T09:00:00",
+     "ends_at": "2026-12-01T12:00:00",
+     "capacity": 100,
+     "status": "open",
+     "registered_count": 0,
+     "checked_in_count": 0,
+     "created_at": "2026-11-23T09:00:00",
+     "updated_at": "2026-11-23T09:00:00"
+   }
+
+   Errors:
+     401 invalid_token
+     403 organizer_not_allowed
+     422 validation_error
+
+6) GET /api/events
+
+   Auth: organizer
+   Purpose: list the organizer's events for the dashboard.
+
+   Response 200:
+   [
+     {
+       "id": 1,
+       "slug": "k7f2q9ab",
+       "title": "Research Seminar",
+       "starts_at": "2026-12-01T09:00:00",
+       "ends_at": "2026-12-01T12:00:00",
+       "location": "Room 101",
+       "capacity": 100,
+       "status": "open",
+       "registered_count": 42,
+       "checked_in_count": 10
+     }
+   ]
+
+   Errors:
+     401 invalid_token
+     403 organizer_not_allowed
+
+7) GET /api/events/{event_id}
+
+   Auth: organizer
+   Response 200: event object with description, timestamps, and counts
+   Errors:
+     401 invalid_token
+     403 organizer_not_allowed
+     404 event_not_found - also returned for events owned by another organizer
+
+8) PATCH /api/events/{event_id}
+
+   Auth: organizer
+   Purpose: partially update event details.
+
+   Request: any subset of
+   {
+     "title": "Updated Title",
+     "description": "Updated description.",
+     "location": "Room 202",
+     "starts_at": "2026-12-01T10:00:00",
+     "ends_at": "2026-12-01T13:00:00",
+     "capacity": 120
+   }
+
+   Response 200: updated event object
+   Errors:
+     401 invalid_token
+     403 organizer_not_allowed
+     404 event_not_found
+     409 capacity_below_registration_count
+     422 validation_error
+
+   Notes:
+     - status is not changed here; use the open/close endpoints.
+     - capacity cannot be lowered below the current registration count.
+
+9) POST /api/events/{event_id}/open
+
+   Auth: organizer
+   Response 200: updated event with status "open"
+   Errors:
+     401 invalid_token
+     403 organizer_not_allowed
+     404 event_not_found
+   Notes: idempotent; opening an already-open event returns 200.
+
+10) POST /api/events/{event_id}/close
+
+   Auth: organizer
+   Response 200: updated event with status "closed"
+   Errors:
+     401 invalid_token
+     403 organizer_not_allowed
+     404 event_not_found
+   Notes: idempotent; closing does not affect existing registrations.
+
+11) GET /api/events/{event_id}/registrations
+
+   Auth: organizer
+   Purpose: attendee list with registration and check-in status.
+
+   Response 200:
+   {
+     "event_id": 1,
+     "capacity": 100,
+     "registered_count": 42,
+     "checked_in_count": 10,
+     "registrations": [
+       {
+         "id": 123,
+         "full_name": "Jane Doe",
+         "email": "jane@example.com",
+         "organization": "Example University",
+         "contact_number": "+639171234567",
+         "registered_at": "2026-11-23T10:15:00",
+         "checked_in_at": null,
+         "email_status": "sent"
+       }
+     ]
+   }
+
+   Errors:
+     401 invalid_token
+     403 organizer_not_allowed
+     404 event_not_found
+
+   Notes:
+     - Sorted by registered_at ascending.
+     - No pagination at demo scale (maximum 100 registrations).
+     - QR tokens are not exposed in the attendee list.
+
+12) POST /api/events/{event_id}/registrations/{registration_id}/resend-email
+
+   Auth: organizer
+   Purpose: resend the existing ticket email without creating a new registration or QR.
+
+   Request: empty body
+   Response 200:
+   {
+     "registration_id": 123,
+     "email_status": "sent"
+   }
+
+   Possible email_status values: "sent" or "failed"
+
+   Errors:
+     401 invalid_token
+     403 organizer_not_allowed
+     404 registration_not_found - also when the registration belongs to another event
+
+13) POST /api/events/{event_id}/check-in
+
+   Auth: organizer
+   Purpose: validate a QR token and record attendance exactly once.
+
+   Request:
+   {
+     "token": "3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b"
+   }
+
+   Response 200 - successful first check-in:
+   {
+     "result": "checked_in",
+     "attendee": {
+       "full_name": "Jane Doe",
+       "email": "jane@example.com",
+       "checked_in_at": "2026-11-23T10:20:00"
+     }
+   }
+
+   Response 200 - duplicate scan:
+   {
+     "result": "already_checked_in",
+     "checked_in_at": "2026-11-23T10:20:00"
+   }
+
+   Errors:
+     401 invalid_token
+     403 organizer_not_allowed
+     404 event_not_found - also for an event owned by another organizer
+     404 not_found - QR token does not exist
+     409 wrong_event - QR belongs to another event
+
+   Notes:
+     - The update is atomic: checked_in_at is set only if it is currently NULL.
+     - A second scan never overwrites the original check-in timestamp.
+
+Operational
+
+GET /health
+
+   Auth: public
+   Response 200:
+   {
+     "status": "ok"
+   }
+
+Status Code Summary
+
+  200 - success / checked_in / already_checked_in
+  201 - created
+  401 - invalid_token
+  403 - organizer_not_allowed
+  404 - event_not_found / registration_not_found / not_found
+  409 - already_registered / event_closed / event_full / wrong_event /
+        capacity_below_registration_count
+  422 - validation_error
+
+Not Part of the M1 API
+
+  - attendee login, cancellation, or waitlist
+  - payments
+  - analytics
+  - camera scanning changes (same check-in endpoint; camera is a frontend concern in M2)
+  - deployment-specific or admin endpoints 
+
+High level Architecture: 
+
+Presentation Layer (Frontend) 
+|
+Router Layer (API endpoint to the backend) 
+| 
+Service Layer (Business Logic) 
+|
+Repository Layer (Orms and database transactions)
+|
+Database Layer (MySQL: storage and relational entities) 
+
+
+

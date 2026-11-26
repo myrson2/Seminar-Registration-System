@@ -1,0 +1,7 @@
+1.Create the Registration Form:Frontend.Set up a web form where attendees can enter their details (e.g., Full Name, Email Address, Organization, and Contact Number).Tool Options: Google Forms, Typeform, or a custom HTML/CSS/JavaScript web page hosted on your server.Verification: Submit a test entry to ensure all required fields capture data accurately into your database or spreadsheet.
+
+2.Configure the Database & QR Code Script:Backend / Automation.Connect your form to a backend script (such as Python with Flask/FastAPI and qrcode library, or Google Apps Script linked to Google Sheets) that triggers whenever a new row/entry is added.The script should pull the participant's unique ID or email and generate a unique QR code image.Verification: Run a test submission and confirm that a unique image file or embedded QR code is successfully created for the test entry.
+
+3.Set Up Automated Email Delivery:Messaging.Configure an email automation service (such as Gmail API, SendGrid, or Google Apps Script MailApp) to automatically send a confirmation email to the participant containing their generated QR code ticket.Verification: Check your test inbox to ensure the email arrives promptly and displays the QR code image correctly.
+
+4.Prepare the On-Site Check-in Scanner:Event Day.Install a QR code scanning app on check-in devices (smartphones or tablets) or use a barcode scanner connected to a laptop running your check-in database.Verification: Scan the test QR code with your check-in device to verify that it successfully marks the attendee as "Checked In."
