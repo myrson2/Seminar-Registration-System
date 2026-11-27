@@ -16,8 +16,12 @@ STATUS_BY_CODE: dict[str, int] = {
     "event_not_found": 404,
     "registration_not_found": 404,
     "capacity_below_registration_count": 409,
+    "event_closed": 409,
+    "event_full": 409,
+    "already_registered": 409,
     "validation_error": 422,
     "slug_generation_failed": 500,
+    "internal_error": 500,
 }
 
 HTTP_CODE = {

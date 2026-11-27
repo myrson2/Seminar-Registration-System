@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { MemoryRouter, Navigate } from 'react-router';
-import { ROUTES, CTA_TARGETS, appRoutes } from './index';
+import { MemoryRouter, Navigate, Route, Routes } from 'react-router';
+import { ROUTES, CTA_TARGETS, appRoutes, PublicEventPage } from './index';
 import ProtectedRoute from '../components/ProtectedRoute';
 import SiteHeader from '../components/SiteHeader';
 import { AuthContext, type AuthContextValue } from '../context/AuthContext';
@@ -47,6 +47,52 @@ describe('Route configuration (T5, US-1)', () => {
     expect(viewEventsRoute?.title).toBe('View Events');
     expect(notFoundRoute?.title).toBe('Not Found');
   });
+
+  it('marks /e/:slug (ROUTES.PUBLIC_EVENT) as a live non-placeholder route (FR-8)', () => {
+    const publicEventRoute = appRoutes.find((r) => r.path === ROUTES.PUBLIC_EVENT);
+
+    expect(publicEventRoute).toBeDefined();
+    expect(publicEventRoute?.title).toBe('Public Event');
+    expect(!publicEventRoute?.isPlaceholder).toBe(true);
+  });
+
+  it('renders /e/:slug unprotected without redirecting to /login when unauthenticated (FR-8)', () => {
+    const authValue: AuthContextValue = {
+      user: null,
+      token: null,
+      loading: false,
+      loginWithGoogle: async () => {},
+      logout: async () => {},
+    };
+
+    const html = renderToString(
+      React.createElement(
+        AuthContext.Provider,
+        { value: authValue },
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/e/ai-seminar'] },
+          React.createElement(
+            Routes,
+            null,
+            React.createElement(Route, {
+              path: ROUTES.PUBLIC_EVENT,
+              element: React.createElement(PublicEventPage),
+            }),
+            React.createElement(Route, {
+              path: ROUTES.LOGIN,
+              element: React.createElement('div', null, 'Login Redirect Target'),
+            })
+          )
+        )
+      )
+    );
+
+    expect(html).toContain('Seminar Hub');
+    expect(html).not.toContain('Login Redirect Target');
+    expect(html).not.toContain('Sign in');
+    expect(html).not.toContain('Sign Out');
+  });
 });
 
 describe('ProtectedRoute guard component (T5, US-1, FR-7)', () => {
@@ -86,6 +132,37 @@ describe('ProtectedRoute guard component (T5, US-1, FR-7)', () => {
     expect(renderedElement!.type).toBe(Navigate);
     expect(renderedElement!.props.to).toBe('/login?next=%2Fevents');
     expect(renderedElement!.props.replace).toBe(true);
+  });
+
+  it('redirects unauthenticated users to /login for /events/new and /events/10/attendees (FR-8, FR-10)', () => {
+    const authValue = createMockAuthContext({ user: null, loading: false });
+
+    for (const path of ['/events/new', '/events/10/attendees']) {
+      let renderedElement: React.ReactElement<{ to: string; replace?: boolean }> | null = null;
+      function Consumer() {
+        renderedElement = ProtectedRoute({
+          children: React.createElement('div', null, 'Protected Content'),
+        }) as React.ReactElement<{ to: string; replace?: boolean }>;
+        return null;
+      }
+
+      renderToString(
+        React.createElement(
+          AuthContext.Provider,
+          { value: authValue },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: [path] },
+            React.createElement(Consumer)
+          )
+        )
+      );
+
+      expect(renderedElement).not.toBeNull();
+      expect(renderedElement!.type).toBe(Navigate);
+      expect(renderedElement!.props.to).toBe(`/login?next=${encodeURIComponent(path)}`);
+      expect(renderedElement!.props.replace).toBe(true);
+    }
   });
 
   it('displays loading indicator while auth state is resolving', () => {

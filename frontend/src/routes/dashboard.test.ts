@@ -160,12 +160,16 @@ describe('DashboardPage populated state and S5 owner-scoped API (FR-5, FR-6, US-
     expect(html).toContain('open');
     expect(html).toContain('42/100');
     expect(html).toContain('href="/e/k7f2q9ab"');
+    expect(html).toContain('href="/events/1/attendees"');
+    expect(html).toContain('Close Event');
 
     expect(html).toContain('Graduate Colloquium');
     expect(html).toContain('2026-12-12');
     expect(html).toContain('closed');
     expect(html).toContain('50/50');
     expect(html).toContain('href="/e/m9x4p1cd"');
+    expect(html).toContain('href="/events/2/attendees"');
+    expect(html).toContain('Open Event');
 
     // Other organizer's event must NEVER appear
     expect(html).not.toContain('Other Organizer Secret Workshop');
@@ -191,5 +195,24 @@ describe('DashboardPage populated state and S5 owner-scoped API (FR-5, FR-6, US-
     expect(result.events).toEqual([]);
     expect(logout).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith('/login', { replace: true });
+  });
+
+  it('no longer treats 404 as empty events and returns error message (FR-9)', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ code: 'not_found', message: 'Resource not found' }),
+    });
+
+    const logout = vi.fn().mockResolvedValue(undefined);
+    const navigate = vi.fn();
+    const result = await loadDashboardEvents({
+      token: 'valid-token',
+      logout,
+      navigate,
+    });
+
+    expect(result.events).toEqual([]);
+    expect(result.error).toBeTruthy();
   });
 });

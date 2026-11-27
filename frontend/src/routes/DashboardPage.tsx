@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { apiFetch, ApiError } from '../api/client';
+import { setEventStatus } from '../api/events';
 import AppShell from '../components/AppShell';
 import { useAuth } from '../context/AuthContext';
 
@@ -53,14 +54,34 @@ export async function loadDashboardEvents({
     if (err instanceof ApiError && err.status === 401) {
       return forceRelogin();
     }
-    if (err instanceof ApiError && err.status === 404) {
-      // shortcut: fallback to [] when GET /api/events returns 404 prior to WS4, remove once WS4 lands
-      return { events: [], error: null };
-    }
     if (err instanceof Error) {
       return { events: [], error: err.message };
     }
     return { events: [], error: 'Unable to load events.' };
+  }
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export async function toggleEventStatusAction(
+  token: string | null,
+  eventId: number,
+  currentStatus: 'open' | 'closed',
+  setEventsState: React.Dispatch<React.SetStateAction<OrganizerEvent[]>>,
+  setErrorState: (err: string | null) => void
+): Promise<void> {
+  if (!token) return;
+  const newStatus = currentStatus === 'open' ? 'closed' : 'open';
+  try {
+    const updated = await setEventStatus(token, eventId, newStatus);
+    setEventsState((prev) =>
+      prev.map((e) => (e.id === eventId ? { ...e, status: updated.status } : e))
+    );
+  } catch (err: unknown) {
+    if (err instanceof Error) {
+      setErrorState(err.message);
+    } else {
+      setErrorState('Failed to update event status.');
+    }
   }
 }
 
@@ -104,7 +125,7 @@ export default function DashboardPage({ initialEvents }: DashboardPageProps) {
     };
   }, [initialEvents, token, logout, navigate]);
 
-  const showEmpty = !loadingEvents && events.length === 0;
+  const showEmpty = !loadingEvents && !error && events.length === 0;
 
   return (
     <AppShell mainClassName="dashboard-main">
@@ -176,6 +197,49 @@ export default function DashboardPage({ initialEvents }: DashboardPageProps) {
                   <Link to={`/e/${event.slug}`} className="dashboard__card-share">
                     {`Share link (/e/${event.slug})`}
                   </Link>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginTop: '8px',
+                      paddingTop: '8px',
+                      borderTop: '1px solid var(--color-border)',
+                    }}
+                  >
+                    <Link
+                      to={`/events/${event.id}/attendees`}
+                      style={{
+                        fontSize: '0.875rem',
+                        fontWeight: 600,
+                        color: 'var(--color-primary)',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      View Attendees
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void toggleEventStatusAction(
+                          token,
+                          event.id,
+                          event.status,
+                          setEvents,
+                          setError
+                        );
+                      }}
+                      className="hero__btn hero__btn--secondary"
+                      style={{
+                        minHeight: '28px',
+                        padding: '0 10px',
+                        fontSize: '0.8125rem',
+                      }}
+                    >
+                      {event.status === 'open' ? 'Close Event' : 'Open Event'}
+                    </button>
+                  </div>
                 </article>
               ))}
             </div>

@@ -4,6 +4,9 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LandingPage from './routes/LandingPage';
 import LoginPage from './routes/LoginPage';
 import DashboardPage from './routes/DashboardPage';
+import CreateEventPage from './routes/CreateEventPage';
+import EventAttendeesPage from './routes/EventAttendeesPage';
+import PublicEventPage from './routes/PublicEventPage';
 import PlaceholderPage from './routes/PlaceholderPage';
 
 export default function App() {
@@ -17,7 +20,15 @@ export default function App() {
             path="/events/new"
             element={
               <ProtectedRoute>
-                <PlaceholderPage title="Create Event" />
+                <CreateEventPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/events/:eventId/attendees"
+            element={
+              <ProtectedRoute>
+                <EventAttendeesPage />
               </ProtectedRoute>
             }
           />
@@ -29,7 +40,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-          <Route path="/e/:slug" element={<PlaceholderPage title="Public Event" />} />
+          <Route path="/e/:slug" element={<PublicEventPage />} />
           <Route path="*" element={<PlaceholderPage title="Not Found" />} />
         </Routes>
       </BrowserRouter>

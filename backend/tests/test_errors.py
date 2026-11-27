@@ -121,3 +121,38 @@ def test_ws4_domain_error_status_codes(error_client: TestClient) -> None:
         response = error_client.get(f"/_test/domain-error?code={code}")
         assert response.status_code == expected_status, f"Expected {expected_status} for {code}"
         assert response.json()["code"] == code
+
+
+def test_ws5_domain_error_status_codes(
+    error_client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    expected_mappings = [
+        ("event_closed", 409),
+        ("event_full", 409),
+        ("already_registered", 409),
+        ("internal_error", 500),
+    ]
+    for code, expected_status in expected_mappings:
+        assert errors.STATUS_BY_CODE.get(code) == expected_status
+        with caplog.at_level(logging.WARNING):
+            caplog.clear()
+            response = error_client.get(f"/_test/domain-error?code={code}")
+        assert response.status_code == expected_status, f"Expected {expected_status} for {code}"
+        assert response.json() == {
+            "code": code,
+            "message": f"Domain error {code}",
+        }
+        assert not any("unregistered DomainError code" in r.getMessage() for r in caplog.records)
+
+    # Confirm all pre-existing mappings remain intact
+    for existing_code, existing_status in [
+        ("invalid_token", 401),
+        ("organizer_not_allowed", 403),
+        ("event_not_found", 404),
+        ("registration_not_found", 404),
+        ("capacity_below_registration_count", 409),
+        ("validation_error", 422),
+        ("slug_generation_failed", 500),
+    ]:
+        assert errors.STATUS_BY_CODE[existing_code] == existing_status
+

@@ -1,6 +1,7 @@
 export { default as LandingPage } from './LandingPage';
 export { default as LoginPage } from './LoginPage';
 export { default as DashboardPage } from './DashboardPage';
+export { default as PublicEventPage } from './PublicEventPage';
 export { default as PlaceholderPage } from './PlaceholderPage';
 
 export interface RouteItem {
@@ -28,6 +29,6 @@ export const appRoutes: RouteItem[] = [
   { path: ROUTES.LOGIN, title: 'Login' },
   { path: ROUTES.CREATE_EVENT, title: 'Create Event', isPlaceholder: true },
   { path: ROUTES.VIEW_EVENTS, title: 'View Events', isPlaceholder: true },
-  { path: ROUTES.PUBLIC_EVENT, title: 'Public Event', isPlaceholder: true },
+  { path: ROUTES.PUBLIC_EVENT, title: 'Public Event' },
   { path: ROUTES.NOT_FOUND, title: 'Not Found', isPlaceholder: true },
 ];
