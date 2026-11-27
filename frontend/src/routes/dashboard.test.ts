@@ -173,20 +173,23 @@ describe('DashboardPage populated state and S5 owner-scoped API (FR-5, FR-6, US-
     expect(html).not.toContain('other@example.com');
   });
 
-  it('redirects to /login when GET /api/events responds with 401', async () => {
+  it('logs out and redirects to /login when GET /api/events responds with 401', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 401,
       json: async () => ({ code: 'invalid_token', message: 'Expired token' }),
     });
 
+    const logout = vi.fn().mockResolvedValue(undefined);
     const navigate = vi.fn();
     const result = await loadDashboardEvents({
       token: 'expired-token',
+      logout,
       navigate,
     });
 
     expect(result.events).toEqual([]);
+    expect(logout).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith('/login', { replace: true });
   });
 });

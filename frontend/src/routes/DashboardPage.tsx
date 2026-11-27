@@ -17,6 +17,7 @@ export interface OrganizerEvent {
 
 export interface LoadDashboardOptions {
   token: string | null;
+  logout: () => Promise<void>;
   navigate: (to: string, options?: { replace?: boolean }) => void;
 }
 
@@ -28,11 +29,21 @@ export async function fetchOrganizerEvents(token: string): Promise<OrganizerEven
 // eslint-disable-next-line react-refresh/only-export-components
 export async function loadDashboardEvents({
   token,
+  logout,
   navigate,
 }: LoadDashboardOptions): Promise<{ events: OrganizerEvent[]; error: string | null }> {
-  if (!token) {
+  const forceRelogin = async () => {
+    try {
+      await logout();
+    } catch {
+      // Ignore logout cleanup failure before redirect
+    }
     navigate('/login', { replace: true });
     return { events: [], error: null };
+  };
+
+  if (!token) {
+    return forceRelogin();
   }
 
   try {
@@ -40,8 +51,7 @@ export async function loadDashboardEvents({
     return { events, error: null };
   } catch (err: unknown) {
     if (err instanceof ApiError && err.status === 401) {
-      navigate('/login', { replace: true });
-      return { events: [], error: null };
+      return forceRelogin();
     }
     if (err instanceof ApiError && err.status === 404) {
       // shortcut: fallback to [] when GET /api/events returns 404 prior to WS4, remove once WS4 lands
@@ -67,7 +77,7 @@ interface DashboardPageProps {
 }
 
 export default function DashboardPage({ initialEvents }: DashboardPageProps) {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
   const navigate = useNavigate();
   const [events, setEvents] = useState<OrganizerEvent[]>(initialEvents ?? []);
   const [loadingEvents, setLoadingEvents] = useState<boolean>(initialEvents === undefined);
@@ -81,7 +91,7 @@ export default function DashboardPage({ initialEvents }: DashboardPageProps) {
     let cancelled = false;
 
     void (async () => {
-      const result = await loadDashboardEvents({ token, navigate });
+      const result = await loadDashboardEvents({ token, logout, navigate });
       if (!cancelled) {
         setEvents(result.events);
         setError(result.error);
@@ -92,7 +102,7 @@ export default function DashboardPage({ initialEvents }: DashboardPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [initialEvents, token, navigate]);
+  }, [initialEvents, token, logout, navigate]);
 
   const showEmpty = !loadingEvents && events.length === 0;
 

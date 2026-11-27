@@ -108,3 +108,16 @@ def test_unhandled_exception_hides_traceback(
         "/_test/runtime-error" in msg or "RuntimeError" in (record.exc_text or "")
         for record, msg in zip(caplog.records, log_messages)
     )
+
+
+def test_ws4_domain_error_status_codes(error_client: TestClient) -> None:
+    for code, expected_status in [
+        ("event_not_found", 404),
+        ("registration_not_found", 404),
+        ("capacity_below_registration_count", 409),
+        ("slug_generation_failed", 500),
+        ("validation_error", 422),
+    ]:
+        response = error_client.get(f"/_test/domain-error?code={code}")
+        assert response.status_code == expected_status, f"Expected {expected_status} for {code}"
+        assert response.json()["code"] == code

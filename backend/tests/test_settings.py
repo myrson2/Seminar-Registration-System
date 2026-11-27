@@ -109,3 +109,23 @@ def test_firebase_service_account_json_optional() -> None:
         firebase_service_account_json="/path/to/sa.json",
     )
     assert settings_configured.firebase_service_account_json == "/path/to/sa.json"
+
+
+def test_resend_settings_optional() -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url="mysql+pymysql://u:p@db/x",
+        cors_origins="http://a.test",
+    )
+    assert settings.resend_api_key is None
+    assert settings.resend_from is None
+
+    configured = Settings(
+        _env_file=None,
+        database_url="mysql+pymysql://u:p@db/x",
+        cors_origins="http://a.test",
+        resend_api_key="re_secret_key",
+        resend_from="noreply@example.com",
+    )
+    assert configured.resend_api_key == "re_secret_key"
+    assert configured.resend_from == "noreply@example.com"

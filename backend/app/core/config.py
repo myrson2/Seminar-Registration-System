@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode]
     firebase_service_account_json: str | None = None
     organizer_allowlist: Annotated[list[str], NoDecode] = []
+    resend_api_key: str | None = None
+    resend_from: str | None = None
 
     @field_validator("organizer_allowlist", mode="before")
     @classmethod
