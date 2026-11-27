@@ -186,4 +186,26 @@ describe("apiFetch", () => {
     const headers = callArgs[1]?.headers as Headers;
     expect(headers.has("Authorization")).toBe(false);
   });
+
+  it("uses VITE_API_BASE_URL from environment configuration (Axiom 7)", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.seminar.example/");
+    try {
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => [],
+      });
+
+      await apiFetch("/api/events", { token: "env-test-token" });
+
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        "https://api.seminar.example/api/events",
+        expect.objectContaining({
+          headers: expect.any(Headers),
+        })
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

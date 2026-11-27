@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import LandingPage from './routes/LandingPage';
 import LoginPage from './routes/LoginPage';
+import DashboardPage from './routes/DashboardPage';
 import PlaceholderPage from './routes/PlaceholderPage';
 
 export default function App() {
@@ -24,7 +25,7 @@ export default function App() {
             path="/events"
             element={
               <ProtectedRoute>
-                <PlaceholderPage title="View Events" />
+                <DashboardPage />
               </ProtectedRoute>
             }
           />

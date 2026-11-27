@@ -1,0 +1,177 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { apiFetch, ApiError } from '../api/client';
+import AppShell from '../components/AppShell';
+import { useAuth } from '../context/AuthContext';
+
+export interface OrganizerEvent {
+  id: number;
+  slug: string;
+  title: string;
+  starts_at?: string;
+  date?: string;
+  status: 'open' | 'closed';
+  registered_count: number;
+  capacity: number;
+}
+
+export interface LoadDashboardOptions {
+  token: string | null;
+  navigate: (to: string, options?: { replace?: boolean }) => void;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export async function fetchOrganizerEvents(token: string): Promise<OrganizerEvent[]> {
+  return apiFetch<OrganizerEvent[]>('/api/events', { token });
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export async function loadDashboardEvents({
+  token,
+  navigate,
+}: LoadDashboardOptions): Promise<{ events: OrganizerEvent[]; error: string | null }> {
+  if (!token) {
+    navigate('/login', { replace: true });
+    return { events: [], error: null };
+  }
+
+  try {
+    const events = await fetchOrganizerEvents(token);
+    return { events, error: null };
+  } catch (err: unknown) {
+    if (err instanceof ApiError && err.status === 401) {
+      navigate('/login', { replace: true });
+      return { events: [], error: null };
+    }
+    if (err instanceof ApiError && err.status === 404) {
+      // shortcut: fallback to [] when GET /api/events returns 404 prior to WS4, remove once WS4 lands
+      return { events: [], error: null };
+    }
+    if (err instanceof Error) {
+      return { events: [], error: err.message };
+    }
+    return { events: [], error: 'Unable to load events.' };
+  }
+}
+
+function formatEventDate(event: OrganizerEvent): string {
+  const raw = event.starts_at ?? event.date;
+  if (!raw) {
+    return 'Date TBD';
+  }
+  return raw.replace('T', ' ').slice(0, 16);
+}
+
+interface DashboardPageProps {
+  initialEvents?: OrganizerEvent[];
+}
+
+export default function DashboardPage({ initialEvents }: DashboardPageProps) {
+  const { token } = useAuth();
+  const navigate = useNavigate();
+  const [events, setEvents] = useState<OrganizerEvent[]>(initialEvents ?? []);
+  const [loadingEvents, setLoadingEvents] = useState<boolean>(initialEvents === undefined);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialEvents !== undefined) {
+      return;
+    }
+
+    let cancelled = false;
+
+    void (async () => {
+      const result = await loadDashboardEvents({ token, navigate });
+      if (!cancelled) {
+        setEvents(result.events);
+        setError(result.error);
+        setLoadingEvents(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialEvents, token, navigate]);
+
+  const showEmpty = !loadingEvents && events.length === 0;
+
+  return (
+    <AppShell mainClassName="dashboard-main">
+      <div className="dashboard">
+        {error && (
+          <div
+            role="alert"
+            style={{
+              backgroundColor: '#fef2f2',
+              border: '1px solid #fecaca',
+              color: '#dc2626',
+              borderRadius: '8px',
+              padding: '12px 16px',
+              fontSize: '0.875rem',
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        {showEmpty && (
+          <section className="dashboard__empty" aria-label="Get started">
+            <h1 className="dashboard__empty-title">Host your first seminar</h1>
+            <p className="dashboard__empty-subtitle">
+              Create an event to generate a registration page and attendee check-in list.
+            </p>
+            <Link to="/events/new" className="hero__btn hero__btn--primary">
+              Create Event
+            </Link>
+          </section>
+        )}
+
+        <section className="dashboard__section" aria-labelledby="your-events-heading">
+          <div className="dashboard__section-header">
+            <h2 id="your-events-heading" className="dashboard__section-title">
+              Your events
+            </h2>
+            {!showEmpty && !loadingEvents && (
+              <Link to="/events/new" className="hero__btn hero__btn--primary">
+                Create Event
+              </Link>
+            )}
+          </div>
+
+          {loadingEvents ? (
+            <p className="dashboard__empty-note">Loading events...</p>
+          ) : showEmpty ? (
+            <p className="dashboard__empty-note">You have not created any events yet.</p>
+          ) : (
+            <div className="dashboard__grid">
+              {events.map((event) => (
+                <article key={event.id} className="dashboard__card">
+                  <div className="dashboard__card-top">
+                    <h3 className="dashboard__card-title">{event.title}</h3>
+                    <span
+                      className={
+                        event.status === 'open'
+                          ? 'dashboard__badge dashboard__badge--open'
+                          : 'dashboard__badge dashboard__badge--closed'
+                      }
+                    >
+                      {event.status}
+                    </span>
+                  </div>
+                  <p className="dashboard__card-meta">{`Date: ${formatEventDate(event)}`}</p>
+                  <p className="dashboard__card-meta">
+                    {`Registered: ${event.registered_count}/${event.capacity}`}
+                  </p>
+                  <Link to={`/e/${event.slug}`} className="dashboard__card-share">
+                    {`Share link (/e/${event.slug})`}
+                  </Link>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </AppShell>
+  );
+}
