@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_organizer
 from app.db.session import get_db
 from app.models.organizer import Organizer
+from app.schemas.check_in import CheckInRequest, CheckInResult
 from app.schemas.event import (
     AttendeeOut,
     EventCreate,
@@ -12,6 +13,7 @@ from app.schemas.event import (
     EventUpdate,
     ResendOut,
 )
+from app.services import check_in as check_in_service
 from app.services import events as event_service
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -115,3 +117,16 @@ def resend_ticket(
         db, event_id, registration_id, organizer.id, settings=settings
     )
     return ResendOut(registration_id=rid, email_status=status_result)
+
+
+@router.post("/{event_id}/check-in", response_model=CheckInResult)
+def check_in_for_event(
+    event_id: int,
+    payload: CheckInRequest,
+    db: Session = Depends(get_db),
+    organizer: Organizer = Depends(get_current_organizer),
+) -> CheckInResult:
+    return check_in_service.check_in_attendee(
+        db, event_id, organizer.id, payload.token
+    )
+

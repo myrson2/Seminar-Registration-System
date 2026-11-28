@@ -208,17 +208,30 @@ export default function DashboardPage({ initialEvents }: DashboardPageProps) {
                       borderTop: '1px solid var(--color-border)',
                     }}
                   >
-                    <Link
-                      to={`/events/${event.id}/attendees`}
-                      style={{
-                        fontSize: '0.875rem',
-                        fontWeight: 600,
-                        color: 'var(--color-primary)',
-                        textDecoration: 'none',
-                      }}
-                    >
-                      View Attendees
-                    </Link>
+                    <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                      <Link
+                        to={`/events/${event.id}/attendees`}
+                        style={{
+                          fontSize: '0.875rem',
+                          fontWeight: 600,
+                          color: 'var(--color-primary)',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        View Attendees
+                      </Link>
+                      <Link
+                        to={`/events/${event.id}/check-in`}
+                        style={{
+                          fontSize: '0.875rem',
+                          fontWeight: 600,
+                          color: 'var(--color-primary)',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        Check-in
+                      </Link>
+                    </div>
                     <button
                       type="button"
                       onClick={() => {

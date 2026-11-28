@@ -156,3 +156,27 @@ def test_ws5_domain_error_status_codes(
     ]:
         assert errors.STATUS_BY_CODE[existing_code] == existing_status
 
+
+def test_ws7_domain_error_status_codes(
+    error_client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    expected_mappings = [
+        ("wrong_event", 409),
+        ("not_found", 404),
+    ]
+    for code, expected_status in expected_mappings:
+        assert errors.STATUS_BY_CODE.get(code) == expected_status
+        with caplog.at_level(logging.WARNING):
+            caplog.clear()
+            response = error_client.get(f"/_test/domain-error?code={code}")
+        assert response.status_code == expected_status, f"Expected {expected_status} for {code}"
+        assert response.json() == {
+            "code": code,
+            "message": f"Domain error {code}",
+        }
+        assert not any("unregistered DomainError code" in r.getMessage() for r in caplog.records)
+
+    # invalid_token must remain 401 (reserved for auth only)
+    assert errors.STATUS_BY_CODE["invalid_token"] == 401
+
+

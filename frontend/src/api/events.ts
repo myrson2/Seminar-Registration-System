@@ -61,6 +61,18 @@ export interface ResendResponse {
   email_status: string;
 }
 
+export interface CheckInAttendee {
+  full_name: string;
+  email: string;
+  checked_in_at: string;
+}
+
+export interface CheckInResult {
+  result: 'checked_in' | 'already_checked_in';
+  checked_in_at: string;
+  attendee: CheckInAttendee;
+}
+
 export async function createEvent(
   token: string,
   payload: CreateEventInput
@@ -128,4 +140,16 @@ export async function resendTicket(
       token,
     }
   );
+}
+
+export async function checkInAttendee(
+  token: string,
+  eventId: number,
+  qrToken: string
+): Promise<CheckInResult> {
+  return apiFetch<CheckInResult>(`/api/events/${eventId}/check-in`, {
+    method: 'POST',
+    token,
+    body: JSON.stringify({ token: qrToken }),
+  });
 }

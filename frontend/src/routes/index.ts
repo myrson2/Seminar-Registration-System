@@ -3,6 +3,7 @@ export { default as LoginPage } from './LoginPage';
 export { default as DashboardPage } from './DashboardPage';
 export { default as PublicEventPage } from './PublicEventPage';
 export { default as PlaceholderPage } from './PlaceholderPage';
+export { default as CheckInPage } from './CheckInPage';
 
 export interface RouteItem {
   path: string;
@@ -15,6 +16,7 @@ export const ROUTES = {
   LOGIN: '/login',
   CREATE_EVENT: '/events/new',
   VIEW_EVENTS: '/events',
+  CHECK_IN: '/events/:eventId/check-in',
   PUBLIC_EVENT: '/e/:slug',
   NOT_FOUND: '*',
 } as const;
@@ -29,6 +31,7 @@ export const appRoutes: RouteItem[] = [
   { path: ROUTES.LOGIN, title: 'Login' },
   { path: ROUTES.CREATE_EVENT, title: 'Create Event', isPlaceholder: true },
   { path: ROUTES.VIEW_EVENTS, title: 'View Events', isPlaceholder: true },
+  { path: ROUTES.CHECK_IN, title: 'Check In' },
   { path: ROUTES.PUBLIC_EVENT, title: 'Public Event' },
   { path: ROUTES.NOT_FOUND, title: 'Not Found', isPlaceholder: true },
 ];

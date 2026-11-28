@@ -8,13 +8,14 @@ import SiteHeader from '../components/SiteHeader';
 import { AuthContext, type AuthContextValue } from '../context/AuthContext';
 
 describe('Route configuration (T5, US-1)', () => {
-  it('defines the six expected routes including /login', () => {
+  it('defines the seven expected routes including /login and check-in (WS7)', () => {
     const paths = appRoutes.map((r) => r.path);
-    expect(paths).toHaveLength(6);
+    expect(paths).toHaveLength(7);
     expect(paths).toContain('/');
     expect(paths).toContain('/login');
     expect(paths).toContain('/events/new');
     expect(paths).toContain('/events');
+    expect(paths).toContain('/events/:eventId/check-in');
     expect(paths).toContain('/e/:slug');
     expect(paths).toContain('*');
   });
@@ -134,10 +135,10 @@ describe('ProtectedRoute guard component (T5, US-1, FR-7)', () => {
     expect(renderedElement!.props.replace).toBe(true);
   });
 
-  it('redirects unauthenticated users to /login for /events/new and /events/10/attendees (FR-8, FR-10)', () => {
+  it('redirects unauthenticated users to /login for /events/new, /events/10/attendees, and /events/10/check-in (FR-8, FR-10, WS7)', () => {
     const authValue = createMockAuthContext({ user: null, loading: false });
 
-    for (const path of ['/events/new', '/events/10/attendees']) {
+    for (const path of ['/events/new', '/events/10/attendees', '/events/10/check-in']) {
       let renderedElement: React.ReactElement<{ to: string; replace?: boolean }> | null = null;
       function Consumer() {
         renderedElement = ProtectedRoute({

@@ -7,6 +7,7 @@ import {
   setEventStatus,
   listAttendees,
   resendTicket,
+  checkInAttendee,
   type CreateEventInput,
   type UpdateEventInput,
 } from './events';
@@ -142,5 +143,34 @@ describe('Frontend Events API Client (FR-8)', () => {
     const callArgs = vi.mocked(globalThis.fetch).mock.calls[0];
     expect(String(callArgs[0])).toContain('/api/events/5/registrations/10/resend');
     expect(callArgs[1]?.method).toBe('POST');
+  });
+
+  it('checkInAttendee sends POST /api/events/{id}/check-in with Bearer token and {token} body', async () => {
+    const mockResult = {
+      result: 'checked_in',
+      checked_in_at: '2026-11-28T10:20:00',
+      attendee: {
+        full_name: 'Jane Doe',
+        email: 'jane@example.com',
+        checked_in_at: '2026-11-28T10:20:00',
+      },
+    };
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => mockResult,
+    });
+
+    const qrToken = '3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b';
+    const result = await checkInAttendee('token-xyz', 5, qrToken);
+    expect(result).toEqual(mockResult);
+
+    const callArgs = vi.mocked(globalThis.fetch).mock.calls[0];
+    expect(String(callArgs[0])).toContain('/api/events/5/check-in');
+    expect(callArgs[1]?.method).toBe('POST');
+    const headers = callArgs[1]?.headers as Headers;
+    expect(headers.get('Authorization')).toBe('Bearer token-xyz');
+    expect(callArgs[1]?.body).toBe(JSON.stringify({ token: qrToken }));
   });
 });

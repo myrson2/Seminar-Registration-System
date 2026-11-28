@@ -6,6 +6,7 @@ import LoginPage from './routes/LoginPage';
 import DashboardPage from './routes/DashboardPage';
 import CreateEventPage from './routes/CreateEventPage';
 import EventAttendeesPage from './routes/EventAttendeesPage';
+import CheckInPage from './routes/CheckInPage';
 import PublicEventPage from './routes/PublicEventPage';
 import PlaceholderPage from './routes/PlaceholderPage';
 
@@ -29,6 +30,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <EventAttendeesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/events/:eventId/check-in"
+            element={
+              <ProtectedRoute>
+                <CheckInPage />
               </ProtectedRoute>
             }
           />

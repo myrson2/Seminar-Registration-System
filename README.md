@@ -103,9 +103,12 @@ The frontend is available at [http://localhost:5173](http://localhost:5173). Rou
 | Route | Purpose |
 |---|---|
 | `/` | Landing page with Create Event / View Events CTAs |
-| `/events/new` | Create Event placeholder (WS4) |
-| `/events` | View Events placeholder (WS4) |
-| `/e/:slug` | Public event registration placeholder (WS5) |
+| `/login` | Organizer Google sign-in and return-path redirection |
+| `/events/new` | Protected event creation form |
+| `/events` | Protected organizer dashboard and event listing |
+| `/events/:eventId/attendees` | Protected attendee roster and ticket resend |
+| `/events/:eventId/check-in` | Protected attendee check-in and token entry |
+| `/e/:slug` | Public event details and attendee registration |
 | `*` | Not Found |
 
 ---
@@ -168,3 +171,9 @@ Firebase supplies organizer identity only; organizer records remain in MySQL.
 | [WS1 Foundation](specs/feature/2026-11-26-ws1-foundation/) | [spec](specs/feature/2026-11-26-ws1-foundation/specification.md) | [plan](specs/feature/2026-11-26-ws1-foundation/plan.md) | [impl](specs/feature/2026-11-26-ws1-foundation/implementation.md) | [task](specs/feature/2026-11-26-ws1-foundation/task.md) | [validate](specs/feature/2026-11-26-ws1-foundation/validation.md) |
 | [Landing Page UI](specs/feature/2026-11-26-landing-page-ui/) | [spec](specs/feature/2026-11-26-landing-page-ui/specification.md) | [plan](specs/feature/2026-11-26-landing-page-ui/plan.md) | [impl](specs/feature/2026-11-26-landing-page-ui/implementation.md) | [task](specs/feature/2026-11-26-landing-page-ui/task.md) | [validate](specs/feature/2026-11-26-landing-page-ui/validation.md) |
 | [WS2 Data Layer](specs/feature/2026-11-27-ws2-data-layer/) | [spec](specs/feature/2026-11-27-ws2-data-layer/specification.md) | [plan](specs/feature/2026-11-27-ws2-data-layer/plan.md) | [impl](specs/feature/2026-11-27-ws2-data-layer/implementation.md) | [task](specs/feature/2026-11-27-ws2-data-layer/task.md) | [validate](specs/feature/2026-11-27-ws2-data-layer/validation.md) |
+| [WS3 Auth](specs/feature/2026-11-27-ws3-auth/) | [spec](specs/feature/2026-11-27-ws3-auth/specification.md) | [plan](specs/feature/2026-11-27-ws3-auth/plan.md) | [impl](specs/feature/2026-11-27-ws3-auth/implementation.md) | [task](specs/feature/2026-11-27-ws3-auth/task.md) | [validate](specs/feature/2026-11-27-ws3-auth/validation.md) |
+| [App Shell & Dashboard](specs/feature/2026-11-27-app-shell-dashboard/) | [spec](specs/feature/2026-11-27-app-shell-dashboard/specification.md) | [plan](specs/feature/2026-11-27-app-shell-dashboard/plan.md) | [impl](specs/feature/2026-11-27-app-shell-dashboard/implementation.md) | [task](specs/feature/2026-11-27-app-shell-dashboard/task.md) | [validate](specs/feature/2026-11-27-app-shell-dashboard/validation.md) |
+| [WS4 Organizer Events](specs/feature/2026-11-27-ws4-organizer-events/) | [spec](specs/feature/2026-11-27-ws4-organizer-events/specification.md) | [plan](specs/feature/2026-11-27-ws4-organizer-events/plan.md) | [impl](specs/feature/2026-11-27-ws4-organizer-events/implementation.md) | [task](specs/feature/2026-11-27-ws4-organizer-events/task.md) | [validate](specs/feature/2026-11-27-ws4-organizer-events/validation.md) |
+| [WS5 Public Registration](specs/feature/2026-11-27-ws5-public-registration/) | [spec](specs/feature/2026-11-27-ws5-public-registration/specification.md) | [plan](specs/feature/2026-11-27-ws5-public-registration/plan.md) | [impl](specs/feature/2026-11-27-ws5-public-registration/implementation.md) | [task](specs/feature/2026-11-27-ws5-public-registration/task.md) | [validate](specs/feature/2026-11-27-ws5-public-registration/validation.md) |
+| [WS6 QR & Email](specs/feature/2026-11-27-ws6-qr-email/) | [spec](specs/feature/2026-11-27-ws6-qr-email/specification.md) | [plan](specs/feature/2026-11-27-ws6-qr-email/plan.md) | [impl](specs/feature/2026-11-27-ws6-qr-email/implementation.md) | [task](specs/feature/2026-11-27-ws6-qr-email/task.md) | [validate](specs/feature/2026-11-27-ws6-qr-email/validation.md) |
+| [WS7 Check-in](specs/feature/2026-11-28-ws7-check-in/) | [spec](specs/feature/2026-11-28-ws7-check-in/specification.md) | [plan](specs/feature/2026-11-28-ws7-check-in/plan.md) | [impl](specs/feature/2026-11-28-ws7-check-in/implementation.md) | [task](specs/feature/2026-11-28-ws7-check-in/task.md) | [validate](specs/feature/2026-11-28-ws7-check-in/validation.md) |

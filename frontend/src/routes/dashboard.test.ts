@@ -161,6 +161,8 @@ describe('DashboardPage populated state and S5 owner-scoped API (FR-5, FR-6, US-
     expect(html).toContain('42/100');
     expect(html).toContain('href="/e/k7f2q9ab"');
     expect(html).toContain('href="/events/1/attendees"');
+    expect(html).toContain('href="/events/1/check-in"');
+    expect(html).toContain('Check-in');
     expect(html).toContain('Close Event');
 
     expect(html).toContain('Graduate Colloquium');
@@ -169,6 +171,7 @@ describe('DashboardPage populated state and S5 owner-scoped API (FR-5, FR-6, US-
     expect(html).toContain('50/50');
     expect(html).toContain('href="/e/m9x4p1cd"');
     expect(html).toContain('href="/events/2/attendees"');
+    expect(html).toContain('href="/events/2/check-in"');
     expect(html).toContain('Open Event');
 
     // Other organizer's event must NEVER appear
