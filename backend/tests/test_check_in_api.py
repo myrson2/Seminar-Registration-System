@@ -138,6 +138,7 @@ def test_check_in_api_missing_auth(api_test_data: dict, db_session: Session) -> 
     assert res.json()["code"] == "invalid_token"
 
 
+@pytest.mark.critical
 def test_check_in_api_non_owned_event_masks_404(auth_client: TestClient, api_test_data: dict) -> None:
     foreign_id = api_test_data["ev_foreign"].id
 

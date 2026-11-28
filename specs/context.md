@@ -1,13 +1,13 @@
 # Project Context & Living Record — Seminar Registration System
 
 **Last Updated:** 2026-11-28
-**Milestone:** M1 — Milestone 1 (Local Demo)
+**Milestone:** M1 — Milestone 1 (Local Demo — Completed & Verified)
 
 ---
 
 ## 1. Executive Summary
 
-Milestone 1 Workstream 1 (WS1 Foundation), the **Landing Page UI** feature, **Workstream 2 (WS2: Data Layer)**, **Workstream 3 (WS3: Auth - Organizer Google Login & Allowlist)**, the **App Shell & Dashboard** feature (`2026-11-27-app-shell-dashboard`), **Workstream 4 (WS4: Organizer Events - `2026-11-27-ws4-organizer-events`)**, **Workstream 5 (WS5: Public Registration - `2026-11-27-ws5-public-registration`)**, **Workstream 6 (WS6: QR & Email - `2026-11-27-ws6-qr-email`)**, and **Workstream 7 (WS7: Check-in - `2026-11-28-ws7-check-in`)** have been completely implemented and validated. The repository features:
+Milestone 1 Workstream 1 (WS1 Foundation), the **Landing Page UI** feature, **Workstream 2 (WS2: Data Layer)**, **Workstream 3 (WS3: Auth - Organizer Google Login & Allowlist)**, the **App Shell & Dashboard** feature (`2026-11-27-app-shell-dashboard`), **Workstream 4 (WS4: Organizer Events - `2026-11-27-ws4-organizer-events`)**, **Workstream 5 (WS5: Public Registration - `2026-11-27-ws5-public-registration`)**, **Workstream 6 (WS6: QR & Email - `2026-11-27-ws6-qr-email`)**, **Workstream 7 (WS7: Check-in - `2026-11-28-ws7-check-in`)**, and **Workstream 8 (WS8: Quality & Verification - `2026-11-28-ws8-quality-verification`)** have all been completely implemented, verified, and audited. Milestone 1 is fully finished. The repository features:
 - A test-driven FastAPI backend skeleton with Pydantic settings, standardized error envelope, CORS restriction, and database plumbing.
 - Complete relational data models (`Organizer`, `Event`, `Registration`) with table check constraints, foreign keys, cascade deletions, and unique constraints.
 - Initial versioned Alembic schema revision (`001_initial_schema.py`) producing DDL for MySQL 8 InnoDB `utf8mb4`.
@@ -86,13 +86,19 @@ All architectural, security, and data-integrity rules in [specs/constitution.md]
 - [specs/feature/2026-11-27-ws5-public-registration/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/feature/2026-11-27-ws5-public-registration/) — WS5 Public Registration suite.
 - [specs/feature/2026-11-27-ws6-qr-email/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/feature/2026-11-27-ws6-qr-email/) — WS6 QR & Email suite.
 - [specs/feature/2026-11-28-ws7-check-in/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/feature/2026-11-28-ws7-check-in/) — WS7 Check-in suite.
+- [specs/feature/2026-11-28-ws8-quality-verification/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/feature/2026-11-28-ws8-quality-verification/) — WS8 Quality Verification suite.
+- [specs/verification/ws8-evidence.md](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/verification/ws8-evidence.md) — M1 Consolidated Verification Evidence Record.
 
 ### Repository Root
-- [.gitignore](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/.gitignore) — Comprehensive ignores for `.env`, virtualenvs, build artifacts, test caches, node_modules, and `backend/secrets/`.
+- [.gitignore](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/.gitignore) — Comprehensive ignores for `.env`, virtualenvs, build artifacts, test caches, node_modules, `credentials/`, `backend/credentials/`, and `backend/secrets/`.
+- [scripts/verify-secrets.ps1](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/scripts/verify-secrets.ps1) — PowerShell 5.1 secret hygiene scanner (tracked and untracked non-ignored file scans without secret echo).
 - [.npmrc](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/.npmrc) — Pinned exact dependency installations (`save-exact=true`).
 - [README.md](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/README.md) — Comprehensive developer setup and onboarding guide.
 
 ### Backend (`backend/`)
+- [backend/pyproject.toml](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/pyproject.toml) — Pytest configuration with registered `critical: M1 critical invariant gate` marker.
+- [backend/tests/test_ws8_gate.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/tests/test_ws8_gate.py) — Critical marker meta-gate, AST node inspector, and secret scanner check.
+- [backend/tests/test_fresh_migration.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/tests/test_fresh_migration.py) — Guarded fresh MySQL 8 migration and constraint test (`assert_test_database_url`, `alembic upgrade head` `001`, FK cascade, uniques, check constraint, and exact-case slug).
 - [backend/requirements.txt](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/requirements.txt) — Pinned runtime dependencies (`fastapi`, `uvicorn`, `pydantic`, `pydantic-settings`, `sqlalchemy`, `alembic`, `pymysql`, `firebase-admin`, `qrcode`, `Pillow`, `resend`).
 - [backend/requirements-dev.txt](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/requirements-dev.txt) — Development and testing dependencies (`pytest`, `httpx`).
 - [backend/pyproject.toml](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/pyproject.toml) — Pytest configuration.
@@ -203,62 +209,23 @@ All architectural, security, and data-integrity rules in [specs/constitution.md]
 17. **Mount-Time Event Header Loading & Zero QR Token Disclosure (S4, S8):**
     - `CheckInPage.tsx` loads event details on mount (`loadCheckInEvent`) to display the event title and immediately surface `"Event not found"` for unauthorized/missing events or redirect on `401`.
     - `CheckInResult`, `CheckInAttendee`, API responses, client state, and DOM elements strictly omit `qr_token`, ensuring zero client-side disclosure of attendee QR tokens.
+18. **Automated Verification Gates & Secret Hygiene (WS8):**
+    - Critical Invariant Gate: Pinned 6 invariant tests marked with `@pytest.mark.critical`, verified via AST introspection in `test_ws8_gate.py` to prevent regression or marker drift.
+    - Fresh MySQL 8 Migration Gate: `test_fresh_migration.py` guarantees guard rejection on production DB, pristine migration application to Alembic head `001`, FK cascades, constraints, exact-case slug lookup, and complete clean-up.
+    - Zero Secret Disclosure & Git Hygiene: `scripts/verify-secrets.ps1` verifies `.gitignore` credentials exclusions and scans cached/untracked repository files for private keys, Google API keys, and Resend keys without echoing secret content. All tokens in logs and evidence records are strictly redacted (`…<last8>`).
 
 ---
 
 ## 4. Verification & Test Evidence
 
-### Backend Pytest Suite
-Ran `.venv\Scripts\python -m pytest` from `backend/`:
-```text
-collected 222 items
-
-tests\test_alembic_config.py ..                                          [  0%]
-tests\test_auth_api.py ........                                          [  4%]
-tests\test_auth_unit.py ......                                           [  7%]
-tests\test_check_in_api.py .......                                       [ 10%]
-tests\test_check_in_repository.py .....                                  [ 12%]
-tests\test_check_in_schemas.py ............                              [ 18%]
-tests\test_check_in_service.py .......                                   [ 21%]
-tests\test_cors.py ...                                                   [ 22%]
-tests\test_db_guard.py ..........                                        [ 27%]
-tests\test_db_integration.py ..........                                  [ 31%]
-tests\test_email_fallback.py ...                                         [ 32%]
-tests\test_errors.py .........                                           [ 36%]
-tests\test_event_schemas.py .......                                      [ 40%]
-tests\test_events_api.py .....                                           [ 42%]
-tests\test_events_repository.py ..                                       [ 43%]
-tests\test_events_service.py ...                                         [ 44%]
-tests\test_health.py .                                                   [ 45%]
-tests\test_migrations.py ...                                             [ 46%]
-tests\test_models.py ...............................                     [ 60%]
-tests\test_public_api.py ..........                                      [ 64%]
-tests\test_public_repository.py .......                                  [ 68%]
-tests\test_qr.py ....                                                    [ 70%]
-tests\test_registration_service.py ........s                             [ 74%]
-tests\test_resend_gateway.py ..                                          [ 75%]
-tests\test_settings.py ............                                      [ 81%]
-tests\test_slug.py ...                                                   [ 82%]
-tests\test_static_qr.py .                                                [ 82%]
-tests\test_ticket_delivery.py .....                                      [ 85%]
-tests\test_ticket_email.py .                                             [ 85%]
-tests\test_validation.py ..................................              [100%]
-
-================== 221 passed, 1 skipped, 1 warning in 3.12s ==================
-```
-
-### Frontend Test & Build Suite
-Ran `npm.cmd --prefix frontend run test`, `npm.cmd --prefix frontend run lint`, and `npm.cmd --prefix frontend run build`:
-```text
-Test Files  15 passed (15)
-     Tests  97 passed (97)
-
-eslint . -> clean (0 errors, 0 warnings)
-tsc -b && vite build -> production build clean (0 errors)
-dist/assets/index-DkUffpXb.css    6.61 kB │ gzip:   1.68 kB
-dist/assets/index-CGc41hC5.js   391.80 kB │ gzip: 119.86 kB
-✓ built in 309ms
-```
+### Automated Gate Suite Summary
+- **Critical Marker Gate:** `backend\.venv\Scripts\python -m pytest backend/tests -m critical` -> 6 passed (100% pass rate).
+- **Full Backend Pytest Suite:** `cd backend && .venv\Scripts\python -m pytest` -> 228 passed, 1 skipped.
+- **Alembic Schema Head:** `cd backend && .venv\Scripts\python -m alembic heads` -> `001 (head)`.
+- **Frontend Vitest Suite:** `npm.cmd --prefix frontend run test` -> 15 test files passed, 97 tests passed.
+- **Frontend Code Quality:** `npm.cmd --prefix frontend run lint` -> 0 errors, 0 warnings.
+- **Frontend Production Build:** `npm.cmd --prefix frontend run build` -> Clean bundle emitted without warnings.
+- **Secret Scanner Gate:** `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1` -> 0 violations across 200+ files.
 
 ---
 
@@ -285,18 +252,30 @@ npm.cmd run build
 npm.cmd run dev
 ```
 
+### Milestone 1 Verification Suite
+```powershell
+# Run critical gate
+backend\.venv\Scripts\python -m pytest backend/tests -m critical
+
+# Run secret scanner
+powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1
+
+# Run frontend tests & build
+npm.cmd --prefix frontend run test
+npm.cmd --prefix frontend run lint
+npm.cmd --prefix frontend run build
+```
+
 ---
 
-## 6. Known Limitations & Next Workstream Handoff (WS8: Quality, E2E & Hardening)
+## 6. Known Limitations & Next Workstream Handoff (Milestone 2 Handoff)
 
-- **WS7 Scope Deliverables Completed:**
-  - Organizer check-in interface mounted at `/events/:eventId/check-in` in `AppShell` with mount-time event header loading and token scanner input.
-  - `POST /api/events/{id}/check-in` atomic conditional update with `UPDATE registrations SET checked_in_at = :now WHERE id = :id AND checked_in_at IS NULL` (D6).
-  - Check-in result matrix (`checked_in`, `already_checked_in`, `wrong_event`, `not_found`).
-  - Strict ownership check before token lookup to mask non-owned events as 404 per S5.
-  - Check-in permitted on closed events; zero `qr_token` disclosure in API responses, logs, or UI rendering.
-  - Pre-commit attendee scalar capture preventing post-commit lazy-load ORM expiration.
-- **Next Up — WS8 (Quality, E2E & Milestone 1 Verification):**
-  - End-to-end integration and smoke verification across all 7 workstreams.
-  - Verification of full attendee lifecycle: Organizer creates event -> Attendee registers on public page -> Background task generates QR and sends email -> Organizer checks attendee in using QR token.
-  - Final Milestone 1 demo hardening, security audit check against constitution, and release notes.
+- **Milestone 1 Scope & Gates Completed:**
+  - Full 8 workstreams (WS1–WS8) implemented, tested, and validated.
+  - End-to-end attendee lifecycle proven on live FastAPI + MySQL stack: Organizer Event Creation -> Public Registration -> QR Code Generation & File Serving -> Background Resend Email Delivery -> Atomic Check-in Claim & Idempotent Verification.
+  - Zero secret disclosure in evidence records, sanitized error handling, and robust database constraints verified.
+- **Handoff to Milestone 2 (M2):**
+  - **M2-1: Device Camera QR Scanning:** Implement HTML5 / WebRTC browser camera feed integration on `/events/:eventId/check-in` to scan printed/phone QR tickets directly into the input.
+  - **M2-2: Production Deployment:** Containerization (Docker / Compose / Cloud Run) and CI/CD pipelines.
+  - **M2-3: Rate Limiting & Abuse Prevention:** Redis/in-memory rate limiting on public registration and check-in endpoints.
+  - **M2-4: Organizer Analytics & Export:** CSV attendee export and check-in velocity dashboard.

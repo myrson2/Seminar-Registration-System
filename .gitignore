@@ -1,4 +1,6 @@
 # Credentials & secrets
+credentials/
+backend/credentials/
 backend/secrets/
 secrets/
 *.service-account.json

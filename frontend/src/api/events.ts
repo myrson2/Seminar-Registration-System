@@ -113,7 +113,8 @@ export async function setEventStatus(
   eventId: number,
   status: 'open' | 'closed'
 ): Promise<EventDetail> {
-  return apiFetch<EventDetail>(`/api/events/${eventId}/${status}`, {
+  const action = status === 'closed' ? 'close' : 'open';
+  return apiFetch<EventDetail>(`/api/events/${eventId}/${action}`, {
     method: 'POST',
     token,
   });

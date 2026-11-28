@@ -60,6 +60,7 @@ def test_get_registration_by_token(db_session: Session) -> None:
     assert not_found is None
 
 
+@pytest.mark.critical
 def test_claim_check_in_first_time(db_session: Session) -> None:
     _, _, reg = _seed_db(db_session)
     check_in_time = datetime(2026, 12, 1, 9, 15, 0)
@@ -73,6 +74,7 @@ def test_claim_check_in_first_time(db_session: Session) -> None:
     assert reg.checked_in_at == check_in_time
 
 
+@pytest.mark.critical
 def test_claim_check_in_repeat_preserves_first_timestamp(db_session: Session) -> None:
     _, _, reg = _seed_db(db_session)
     first_time = datetime(2026, 12, 1, 9, 15, 0)

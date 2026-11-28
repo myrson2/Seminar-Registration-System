@@ -10,6 +10,7 @@ from app.repositories import events as event_repo
 from app.schemas.event import EventCreate
 
 
+@pytest.mark.critical
 def test_get_owned_event_masks_cross_owner(db_session: Session) -> None:
     org_a = Organizer(firebase_uid="uid_a", email="a@example.com")
     org_b = Organizer(firebase_uid="uid_b", email="b@example.com")

@@ -177,3 +177,51 @@ Firebase supplies organizer identity only; organizer records remain in MySQL.
 | [WS5 Public Registration](specs/feature/2026-11-27-ws5-public-registration/) | [spec](specs/feature/2026-11-27-ws5-public-registration/specification.md) | [plan](specs/feature/2026-11-27-ws5-public-registration/plan.md) | [impl](specs/feature/2026-11-27-ws5-public-registration/implementation.md) | [task](specs/feature/2026-11-27-ws5-public-registration/task.md) | [validate](specs/feature/2026-11-27-ws5-public-registration/validation.md) |
 | [WS6 QR & Email](specs/feature/2026-11-27-ws6-qr-email/) | [spec](specs/feature/2026-11-27-ws6-qr-email/specification.md) | [plan](specs/feature/2026-11-27-ws6-qr-email/plan.md) | [impl](specs/feature/2026-11-27-ws6-qr-email/implementation.md) | [task](specs/feature/2026-11-27-ws6-qr-email/task.md) | [validate](specs/feature/2026-11-27-ws6-qr-email/validation.md) |
 | [WS7 Check-in](specs/feature/2026-11-28-ws7-check-in/) | [spec](specs/feature/2026-11-28-ws7-check-in/specification.md) | [plan](specs/feature/2026-11-28-ws7-check-in/plan.md) | [impl](specs/feature/2026-11-28-ws7-check-in/implementation.md) | [task](specs/feature/2026-11-28-ws7-check-in/task.md) | [validate](specs/feature/2026-11-28-ws7-check-in/validation.md) |
+| [WS8 Quality Verification](specs/feature/2026-11-28-ws8-quality-verification/) | [spec](specs/feature/2026-11-28-ws8-quality-verification/specification.md) | [plan](specs/feature/2026-11-28-ws8-quality-verification/plan.md) | [impl](specs/feature/2026-11-28-ws8-quality-verification/implementation.md) | [task](specs/feature/2026-11-28-ws8-quality-verification/task.md) | [validate](specs/feature/2026-11-28-ws8-quality-verification/validation.md) |
+
+---
+
+## 7. Final Verification (WS8 / M1 Release Gate)
+
+To execute the complete Milestone 1 quality gate:
+
+### 7.1 Backend Invariant & Fresh Migration Gates
+
+Run from `backend/`:
+
+```powershell
+cd backend
+
+# 1. Run the critical invariant gate (capacity, duplicate registration, atomic check-in, owner masking)
+.venv\Scripts\python -m pytest -m critical
+
+# 2. Run the full backend test suite
+.venv\Scripts\python -m pytest
+
+# 3. Confirm single Alembic head revision is 001
+.venv\Scripts\python -m alembic heads
+
+# 4. Run the fresh MySQL migration and constraint gate (requires TEST_DATABASE_URL)
+$env:TEST_DATABASE_URL = "mysql+pymysql://root:Beros_Oreo!23@127.0.0.1:3306/seminar_registration_test?charset=utf8mb4"
+.venv\Scripts\python -m pytest tests/test_fresh_migration.py
+```
+
+### 7.2 Repository Secret Scanner & Frontend Quality Gates
+
+Run from repository root:
+
+```powershell
+# 1. Secret hygiene scanner (scans tracked and untracked non-ignored files)
+powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1
+
+# 2. Frontend Vitest suite
+npm.cmd --prefix frontend run test
+
+# 3. Frontend ESLint
+npm.cmd --prefix frontend run lint
+
+# 4. Frontend TypeScript & Vite production build
+npm.cmd --prefix frontend run build
+```
+
+Full consolidated verification evidence is recorded in [specs/verification/ws8-evidence.md](specs/verification/ws8-evidence.md).

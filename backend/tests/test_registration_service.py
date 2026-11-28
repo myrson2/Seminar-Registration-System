@@ -94,6 +94,7 @@ def test_register_attendee_success_persists_uuid_and_returns_receipt(
     assert stored.email_status == "pending"
 
 
+@pytest.mark.critical
 def test_register_attendee_check_order_duplicate_before_closed_and_full(
     db_session: Session, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -185,6 +186,7 @@ def test_register_attendee_check_order_closed_before_full(db_session: Session) -
     assert exc_info.value.message == "Event is closed"
 
 
+@pytest.mark.critical
 def test_register_attendee_serial_final_capacity_contention(db_session: Session) -> None:
     ev = _seed_event(
         db_session,
