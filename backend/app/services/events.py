@@ -87,13 +87,12 @@ def resend_ticket(
     organizer_id: int,
     settings: Settings | None = None,
 ) -> tuple[int, str]:
-    from app.core.email import send_ticket_email
+    from app.core.config import get_settings
+    from app.services.ticket_delivery import deliver_ticket
 
+    active_settings = settings or get_settings()
     event = event_repo.get_owned_event(db, event_id, organizer_id)
     registration = event_repo.get_event_registration(db, event.id, registration_id)
-    status = send_ticket_email(registration, event, settings=settings)
+    status = deliver_ticket(db, registration, event, active_settings)
 
-    registration.email_status = status
-    db.commit()
-    db.refresh(registration)
     return registration.id, status

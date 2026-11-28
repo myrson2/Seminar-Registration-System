@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -8,6 +8,7 @@ from app.schemas.registration import (
     RegistrationReceipt,
 )
 from app.services import registration as registration_service
+from app.services import ticket_delivery
 
 router = APIRouter(prefix="/public", tags=["public"])
 
@@ -27,7 +28,16 @@ def get_public_event(
 )
 def register_for_public_event(
     slug: str,
+    request: Request,
     payload: RegistrationCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> RegistrationReceipt:
-    return registration_service.register_attendee(db, slug, payload)
+    receipt = registration_service.register_attendee(db, slug, payload)
+    background_tasks.add_task(
+        ticket_delivery.deliver_by_registration_id,
+        receipt.id,
+        settings=getattr(request.app.state, "settings", None),
+        db_factory=getattr(request.app.state, "session_factory", None),
+    )
+    return receipt

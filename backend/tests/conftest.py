@@ -8,11 +8,13 @@ pytest_plugins = ["tests.support.db_fixtures"]
 
 
 @pytest.fixture
-def settings() -> Settings:
+def settings(tmp_path: pytest.TempPathFactory) -> Settings:
     return Settings(
         _env_file=None,
         database_url="mysql+pymysql://u:p@unreachable.invalid:3306/seminar_registration",
         cors_origins="http://a.test",
+        app_base_url="http://127.0.0.1:5173",
+        upload_dir=str(tmp_path / "qrcodes"),
     )
 
 

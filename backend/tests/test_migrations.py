@@ -33,6 +33,7 @@ def test_migration_001_script_metadata() -> None:
 def test_migration_001_sql_upgrade_downgrade(capsys: pytest.CaptureFixture[str]) -> None:
     alembic_ini_path = Path(__file__).resolve().parents[1] / "alembic.ini"
     config = Config(str(alembic_ini_path))
+    config.attributes["configure_logger"] = False
 
     # Test offline upgrade SQL generation
     command.upgrade(config, "head", sql=True)

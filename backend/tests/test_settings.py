@@ -129,3 +129,43 @@ def test_resend_settings_optional() -> None:
     )
     assert configured.resend_api_key == "re_secret_key"
     assert configured.resend_from == "noreply@example.com"
+
+
+def test_app_base_url_default_and_validation() -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url="mysql+pymysql://u:p@db/x",
+        cors_origins="http://a.test",
+    )
+    assert settings.app_base_url == "http://127.0.0.1:5173"
+    assert settings.upload_dir == "uploads/qrcodes"
+
+    override = Settings(
+        _env_file=None,
+        database_url="mysql+pymysql://u:p@db/x",
+        cors_origins="http://a.test",
+        app_base_url="https://seminar.example:8443/",
+        upload_dir="custom/qr/path",
+    )
+    assert override.app_base_url == "https://seminar.example:8443"
+    assert override.upload_dir == "custom/qr/path"
+
+    for invalid in ["*", "ftp://example.com", "http://example.com/path", "http://example.com:8000/"]:
+        if invalid == "http://example.com:8000/":
+            # trailing slash alone strips to origin, so this should pass:
+            valid_stripped = Settings(
+                _env_file=None,
+                database_url="mysql+pymysql://u:p@db/x",
+                cors_origins="http://a.test",
+                app_base_url=invalid,
+            )
+            assert valid_stripped.app_base_url == "http://example.com:8000"
+        else:
+            with pytest.raises(ValidationError):
+                Settings(
+                    _env_file=None,
+                    database_url="mysql+pymysql://u:p@db/x",
+                    cors_origins="http://a.test",
+                    app_base_url=invalid,
+                )
+

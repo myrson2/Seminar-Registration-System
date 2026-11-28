@@ -134,10 +134,10 @@ Firebase supplies organizer identity only; organizer records remain in MySQL.
 | `CORS_ORIGINS` | Yes | Comma-separated `http(s)://host[:port]` origins; wildcard `*` is forbidden | `http://127.0.0.1:5173,http://localhost:5173` | WS1 |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | WS3 | Service-account JSON path or raw JSON string for Firebase Admin | `credentials/firebase-service-account.json` | WS3 |
 | `ORGANIZER_ALLOWLIST` | WS3 | Comma-separated verified organizer emails | `organizer@example.com` | WS3 |
-| `UPLOAD_DIR` | WS4 | Local directory for generated QR images | `uploads/qrcodes` | WS4 |
-| `RESEND_API_KEY` | WS5 | Resend API key | `re_placeholder_api_key` | WS5 |
-| `RESEND_FROM` | WS5 | From address for ticket emails | `tickets@example.com` | WS5 |
-| `APP_BASE_URL` | WS5 | Public base URL for ticket and event links | `http://127.0.0.1:5173` | WS5 |
+| `UPLOAD_DIR` | WS6 | Local directory for generated QR images | `uploads/qrcodes` | WS6 |
+| `RESEND_API_KEY` | WS6 | Resend API key | `re_placeholder_api_key` | WS6 |
+| `RESEND_FROM` | WS6 | From address for ticket emails | `tickets@example.com` | WS6 |
+| `APP_BASE_URL` | WS6 | Public base URL for ticket and event links | `http://127.0.0.1:5173` | WS6 |
 
 ### Frontend (`frontend/.env`)
 

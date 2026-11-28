@@ -17,6 +17,16 @@ class Settings(BaseSettings):
     organizer_allowlist: Annotated[list[str], NoDecode] = []
     resend_api_key: str | None = None
     resend_from: str | None = None
+    app_base_url: str = "http://127.0.0.1:5173"
+    upload_dir: str = "uploads/qrcodes"
+
+    @field_validator("app_base_url")
+    @classmethod
+    def validate_app_base_url(cls, value: str) -> str:
+        clean = value.strip().rstrip("/")
+        if not ORIGIN_RE.fullmatch(clean):
+            raise ValueError("APP_BASE_URL must be an http(s) origin")
+        return clean
 
     @field_validator("organizer_allowlist", mode="before")
     @classmethod

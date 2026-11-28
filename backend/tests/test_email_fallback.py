@@ -1,86 +1,105 @@
+from datetime import datetime
 import logging
-import sys
+from pathlib import Path
 import pytest
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.email import send_ticket_email
+from app.gateways.resend import ResendEmailGateway
 from app.models.event import Event
+from app.models.organizer import Organizer
 from app.models.registration import Registration
+from app.services import ticket_delivery
+
+CANONICAL_UUID = "550e8400-e29b-41d4-a716-446655440000"
 
 
-def test_send_ticket_email_fallback_when_no_api_key(caplog: pytest.LogCaptureFixture) -> None:
+def _seed_event_and_reg(db_session: Session) -> tuple[Event, Registration]:
+    org = Organizer(firebase_uid="uid_fallback", email="fb@example.com")
+    db_session.add(org)
+    db_session.commit()
+
+    event = Event(
+        organizer_id=org.id,
+        title="Test Event",
+        slug="testslug",
+        location="Room 101",
+        starts_at=datetime(2026, 12, 10, 9, 0),
+        ends_at=datetime(2026, 12, 10, 11, 0),
+        capacity=50,
+        status="open",
+    )
+    db_session.add(event)
+    db_session.commit()
+
+    reg = Registration(
+        event_id=event.id,
+        full_name="Alice",
+        email="alice@example.com",
+        contact_number="123",
+        qr_token=CANONICAL_UUID,
+        email_status="pending",
+    )
+    db_session.add(reg)
+    db_session.commit()
+    db_session.refresh(reg)
+    return event, reg
+
+
+def test_send_ticket_email_fallback_when_no_api_key(
+    db_session: Session, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    event, reg = _seed_event_and_reg(db_session)
     settings = Settings(
         _env_file=None,
         database_url="mysql+pymysql://u:p@db/x",
         cors_origins="http://a.test",
+        upload_dir=str(tmp_path / "qrcodes"),
         resend_api_key=None,
-    )
-    event = Event(id=1, title="Test Event", slug="testslug")
-    reg = Registration(
-        id=10,
-        event_id=1,
-        full_name="Alice",
-        email="alice@example.com",
-        contact_number="123",
-        qr_token="qr-token",
     )
 
     with caplog.at_level(logging.INFO):
-        status = send_ticket_email(reg, event, settings=settings)
+        status = ticket_delivery.deliver_ticket(db_session, reg, event, settings)
 
     assert status == "skipped"
-    assert "RESEND_API_KEY not configured" in caplog.text or "fallback" in caplog.text.lower()
+    assert "ticket_email_skipped" in caplog.text
 
 
-def test_send_ticket_email_fallback_on_placeholder_key(caplog: pytest.LogCaptureFixture) -> None:
+def test_send_ticket_email_fallback_on_placeholder_key(
+    db_session: Session, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    event, reg = _seed_event_and_reg(db_session)
     settings = Settings(
         _env_file=None,
         database_url="mysql+pymysql://u:p@db/x",
         cors_origins="http://a.test",
+        upload_dir=str(tmp_path / "qrcodes"),
         resend_api_key="re_placeholder_api_key",
     )
-    event = Event(id=1, title="Test Event", slug="testslug")
-    reg = Registration(
-        id=10,
-        event_id=1,
-        full_name="Alice",
-        email="alice@example.com",
-        contact_number="123",
-        qr_token="qr-token",
-    )
 
-    status = send_ticket_email(reg, event, settings=settings)
+    with caplog.at_level(logging.INFO):
+        status = ticket_delivery.deliver_ticket(db_session, reg, event, settings)
     assert status == "skipped"
 
 
-def test_send_ticket_email_failure_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_send_ticket_email_failure_never_raises(
+    db_session: Session, tmp_path: Path
+) -> None:
+    event, reg = _seed_event_and_reg(db_session)
     settings = Settings(
         _env_file=None,
         database_url="mysql+pymysql://u:p@db/x",
         cors_origins="http://a.test",
+        upload_dir=str(tmp_path / "qrcodes"),
         resend_api_key="re_real_key_format_123",
         resend_from="tickets@seminar.example",
     )
-    event = Event(id=1, title="Test Event", slug="testslug")
-    reg = Registration(
-        id=10,
-        event_id=1,
-        full_name="Alice",
-        email="alice@example.com",
-        contact_number="123",
-        qr_token="qr-token",
-    )
 
-    class MockEmails:
-        @staticmethod
-        def send(*args, **kwargs):
+    class FailingGateway(ResendEmailGateway):
+        def send(self, *args, **kwargs):
             raise RuntimeError("Resend service connection error")
 
-    class MockResend:
-        api_key = None
-        Emails = MockEmails
-
-    monkeypatch.setitem(sys.modules, "resend", MockResend)
-
-    status = send_ticket_email(reg, event, settings=settings)
+    status = ticket_delivery.deliver_ticket(
+        db_session, reg, event, settings, gateway=FailingGateway(settings)
+    )
     assert status == "failed"

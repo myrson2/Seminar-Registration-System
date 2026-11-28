@@ -240,7 +240,7 @@ def test_attendees_list_and_resend_ticket(
         email="jane@example.com",
         organization="Example Corp",
         contact_number="123456789",
-        qr_token="qr-uuid-1",
+        qr_token="550e8400-e29b-41d4-a716-446655440001",
         email_status="pending",
     )
     r2 = Registration(
@@ -248,7 +248,7 @@ def test_attendees_list_and_resend_ticket(
         full_name="John Smith",
         email="john@example.com",
         contact_number="987654321",
-        qr_token="qr-uuid-2",
+        qr_token="550e8400-e29b-41d4-a716-446655440002",
         email_status="sent",
     )
     db_session.add_all([r1, r2])

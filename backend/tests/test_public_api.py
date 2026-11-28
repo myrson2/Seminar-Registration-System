@@ -26,7 +26,7 @@ UUID_FIXTURE = "550e8400-e29b-41d4-a716-446655440000"
 
 @pytest.fixture
 def public_client(settings: Settings, db_session: Session) -> TestClient:
-    app: FastAPI = create_app(settings)
+    app: FastAPI = create_app(settings, session_factory=lambda: db_session)
     app.dependency_overrides[get_db] = lambda: db_session
     return TestClient(app)
 
@@ -319,7 +319,7 @@ def test_post_public_registration_returns_201_without_qr_token_and_persists_uuid
     stored = db_session.get(Registration, body["id"])
     assert stored is not None
     assert stored.qr_token == UUID_FIXTURE
-    assert stored.email_status == "pending"
+    assert stored.email_status == "skipped"
 
 
 def test_post_public_registration_check_order_and_no_qr_leak_on_duplicate(
@@ -391,6 +391,7 @@ def test_post_public_registration_check_order_and_no_qr_leak_on_duplicate(
         capacity=1,
         uid_suffix="postoc",
     )
+    open_cap1_id = open_cap1.id
     first_resp = public_client.post(
         "/api/public/events/opencap1/registrations",
         json={
@@ -404,6 +405,7 @@ def test_post_public_registration_check_order_and_no_qr_leak_on_duplicate(
     assert stored_alice is not None
     alice_qr = stored_alice.qr_token
 
+    caplog.clear()
     dup_open_full_resp = public_client.post(
         "/api/public/events/opencap1/registrations",
         json={
@@ -433,7 +435,7 @@ def test_post_public_registration_check_order_and_no_qr_leak_on_duplicate(
         "code": "event_full",
         "message": "Event has reached maximum capacity",
     }
-    assert public_repo.get_registration_count(db_session, open_cap1.id) == 1
+    assert public_repo.get_registration_count(db_session, open_cap1_id) == 1
 
 
 def test_post_public_registration_missing_and_mixed_case_slug_return_404(
