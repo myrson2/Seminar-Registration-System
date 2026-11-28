@@ -1,4 +1,4 @@
-# Roadmap — Seminar Registration System
+`# Roadmap — Seminar Registration System
 
 **Status:** Approved v1.0
 **Ratified:** 2026-11-23
