@@ -7,7 +7,7 @@
 
 ## 1. Executive Summary
 
-Milestone 1 Workstream 1 (WS1 Foundation), the **Landing Page UI** feature, **Workstream 2 (WS2: Data Layer)**, **Workstream 3 (WS3: Auth - Organizer Google Login & Allowlist)**, the **App Shell & Dashboard** feature (`2026-11-27-app-shell-dashboard`), **Workstream 4 (WS4: Organizer Events - `2026-11-27-ws4-organizer-events`)**, **Workstream 5 (WS5: Public Registration - `2026-11-27-ws5-public-registration`)**, and **Workstream 6 (WS6: QR & Email - `2026-11-27-ws6-qr-email`)** have been completely implemented and validated. The repository features:
+Milestone 1 Workstream 1 (WS1 Foundation), the **Landing Page UI** feature, **Workstream 2 (WS2: Data Layer)**, **Workstream 3 (WS3: Auth - Organizer Google Login & Allowlist)**, the **App Shell & Dashboard** feature (`2026-11-27-app-shell-dashboard`), **Workstream 4 (WS4: Organizer Events - `2026-11-27-ws4-organizer-events`)**, **Workstream 5 (WS5: Public Registration - `2026-11-27-ws5-public-registration`)**, **Workstream 6 (WS6: QR & Email - `2026-11-27-ws6-qr-email`)**, and **Workstream 7 (WS7: Check-in - `2026-11-28-ws7-check-in`)** have been completely implemented and validated. The repository features:
 - A test-driven FastAPI backend skeleton with Pydantic settings, standardized error envelope, CORS restriction, and database plumbing.
 - Complete relational data models (`Organizer`, `Event`, `Registration`) with table check constraints, foreign keys, cascade deletions, and unique constraints.
 - Initial versioned Alembic schema revision (`001_initial_schema.py`) producing DDL for MySQL 8 InnoDB `utf8mb4`.
@@ -51,6 +51,24 @@ Milestone 1 Workstream 1 (WS1 Foundation), the **Landing Page UI** feature, **Wo
     - `ticket_delivery.deliver_ticket` handling placeholder/missing keys (`email_status = "skipped"` with console note) and gateway exceptions (`email_status = "failed"` with exception type logged) without rolling back registrations.
     - Post-`201` background wrapper guarding against unexpected exceptions, logging `type(exc).__name__` only, and best-effort setting status to `failed`.
     - `POST /api/events/{id}/registrations/{rid}/resend` refactored to delegate to `ticket_delivery.deliver_ticket` after owner checks, returning recomputed status.
+- Idempotent Organizer Check-in & Result Matrix (WS7):
+  - **Backend Schemas, Error Mapping & API:**
+    - `POST /api/events/{event_id}/check-in` protected endpoint requiring organizer Google Firebase token (S1, S2, S3).
+    - `CheckInRequest` with strict canonical lowercase UUID4 validation (`is_uuid4_token`) and `extra="forbid"`.
+    - `CheckInResult` with `result: Literal["checked_in", "already_checked_in"]`, `checked_in_at`, and `attendee: CheckInAttendee` (strictly omitting `qr_token`).
+    - Standardized error mapping: `wrong_event` (`409`), `not_found` (`404`), `event_not_found` (`404`), `invalid_token` (`401` reserved for auth).
+  - **Atomic Claim Repository & Ownership Service:**
+    - `claim_check_in` executing conditional `UPDATE registrations SET checked_in_at = :now WHERE id = :id AND checked_in_at IS NULL` with `synchronize_session=False` and `rowcount` inspection (D6).
+    - Pre-commit attendee scalar extraction (`reg_id`, `full_name`, `email`, `existing_checked_in_at`) avoiding post-commit lazy-load SELECTs.
+    - Naive second-precision `now` normalization (`.replace(microsecond=0)`) matching MySQL 8 `DATETIME` 0-fractional precision (D10).
+    - `get_owned_event` enforced before token lookup to mask non-owned events as 404 (`event_not_found`) per S5.
+    - Check-in allowed on closed events.
+  - **Frontend Page & Route Registry:**
+    - Protected `/events/:eventId/check-in` route in `AppShell` with mount-time event header load via `loadCheckInEvent` (with `initialEvent` prop for SSR tests).
+    - Token input form trimming scanner input and clearing input field on submission.
+    - Clear result cards displaying `checked_in` or `already_checked_in` badges, attendee name, email, and formatted timestamp with zero `qr_token` exposure.
+    - Human-readable error mapping (`This ticket belongs to a different event`, `Ticket not found`, `Invalid QR token`, `Event not found`, `Authentication required. Please sign in again.`).
+    - Route registry expanded to 7 routes (`ROUTES.CHECK_IN`) and Check-in link added beside View Attendees on Dashboard event cards.
 
 All architectural, security, and data-integrity rules in [specs/constitution.md](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/constitution.md) (including Axioms 1–8; S1–S6, S8–S12; D1–D5, D7–D11; §5 status codes) are strictly satisfied.
 
@@ -67,6 +85,7 @@ All architectural, security, and data-integrity rules in [specs/constitution.md]
 - [specs/feature/2026-11-27-ws4-organizer-events/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/feature/2026-11-27-ws4-organizer-events/) — WS4 Organizer Events suite.
 - [specs/feature/2026-11-27-ws5-public-registration/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/feature/2026-11-27-ws5-public-registration/) — WS5 Public Registration suite.
 - [specs/feature/2026-11-27-ws6-qr-email/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/feature/2026-11-27-ws6-qr-email/) — WS6 QR & Email suite.
+- [specs/feature/2026-11-28-ws7-check-in/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/specs/feature/2026-11-28-ws7-check-in/) — WS7 Check-in suite.
 
 ### Repository Root
 - [.gitignore](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/.gitignore) — Comprehensive ignores for `.env`, virtualenvs, build artifacts, test caches, node_modules, and `backend/secrets/`.
@@ -84,7 +103,9 @@ All architectural, security, and data-integrity rules in [specs/constitution.md]
 - [backend/app/core/email.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/core/email.py) — Ticket HTML email builder (`build_ticket_email`) with inline CID (`cid:qrcode`) and static link fallback.
 - [backend/app/gateways/resend.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/gateways/resend.py) — Resend SDK integration gateway (`ResendEmailGateway`).
 - [backend/app/repositories/tickets.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/repositories/tickets.py) — Data access queries for registration retrieval, event lookup, and email status mutation.
+- [backend/app/repositories/check_in.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/repositories/check_in.py) — Atomic check-in conditional update query (`claim_check_in`) and token lookup (`get_registration_by_token`).
 - [backend/app/services/ticket_delivery.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/services/ticket_delivery.py) — Ticket delivery orchestration (`deliver_ticket`) and background runner (`deliver_by_registration_id`).
+- [backend/app/services/check_in.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/services/check_in.py) — Check-in business service enforcing ownership-first, microsecond normalization, pre-commit scalar capture, and result matrix.
 - [backend/app/core/firebase.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/core/firebase.py) — Lazy singleton `get_firebase_app()` and `verify_firebase_token()`.
 - [backend/app/core/auth.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/core/auth.py) — Pure `check_allowlist()` function and shared `get_current_organizer` dependency.
 - [backend/app/core/slug.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/core/slug.py) — Pure 8-character base62 slug generator (`generate_slug`).
@@ -92,41 +113,43 @@ All architectural, security, and data-integrity rules in [specs/constitution.md]
 - [backend/app/core/errors.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/core/errors.py) — Pure `DomainError` representation.
 - [backend/app/schemas/event.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/schemas/event.py) — Event and registration Pydantic schemas (`EventCreate`, `EventUpdate`, `EventOut`, `EventSummary`, `AttendeeOut`, `ResendOut`).
 - [backend/app/schemas/registration.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/schemas/registration.py) — Public registration schemas (`PublicEventOut`, `RegistrationCreate`, `RegistrationReceipt`).
+- [backend/app/schemas/check_in.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/schemas/check_in.py) — Check-in schemas (`CheckInRequest`, `CheckInAttendee`, `CheckInResult`).
 - [backend/app/repositories/events.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/repositories/events.py) — Owner-scoped event and registration SQL data access layer.
 - [backend/app/repositories/public.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/repositories/public.py) — Public event lookup, row lock (`FOR UPDATE`), registration count, duplicate lookup, and insert SQL statements.
 - [backend/app/services/events.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/services/events.py) — Business logic for event CRUD, collision retries, capacity floor validation, and ticket resend delegation.
 - [backend/app/services/registration.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/services/registration.py) — Transactional public event lookup and attendee registration service.
 - [backend/app/api/auth.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/api/auth.py) — `GET /api/auth/me` endpoint.
-- [backend/app/api/events.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/api/events.py) — Full organizer event routes (`POST/GET /api/events`, `GET/PATCH /api/events/{id}`, `POST /api/events/{id}/open|close`, `GET /api/events/{id}/registrations`, `POST /api/events/{id}/registrations/{rid}/resend`).
+- [backend/app/api/events.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/api/events.py) — Full organizer event routes (`POST/GET /api/events`, `GET/PATCH /api/events/{id}`, `POST /api/events/{id}/open|close`, `GET /api/events/{id}/registrations`, `POST /api/events/{id}/registrations/{rid}/resend`, `POST /api/events/{id}/check-in`).
 - [backend/app/api/public.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/api/public.py) — Anonymous public event routes (`GET /api/public/events/{slug}`, `POST /api/public/events/{slug}/registrations`).
 - [backend/app/api/health.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/api/health.py) — Dependency-free `GET /health` endpoint.
-- [backend/app/api/errors.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/api/errors.py) — Uniform `{code, message}` error handler with complete code-to-HTTP mapping.
+- [backend/app/api/errors.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/api/errors.py) — Uniform `{code, message}` error handler with complete code-to-HTTP mapping (`wrong_event`: 409, `not_found`: 404).
 - [backend/app/db/base.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/db/base.py) & [backend/app/db/session.py](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/db/session.py) — SQLAlchemy base, engine, and session provider.
 - [backend/app/models/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/app/models/) — `Organizer`, `Event`, `Registration` declarative models.
 - [backend/migrations/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/migrations/) — Alembic config and `001_initial_schema.py`.
-- [backend/tests/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/tests/) — Unit and integration tests (189 passing backend tests across 16 test modules).
+- [backend/tests/](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/backend/tests/) — Unit and integration tests (221 passing backend tests across 20 test modules).
 
 ### Frontend (`frontend/`)
 - [frontend/package.json](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/package.json) — React 19, TypeScript, Vite, React Router, Vitest, ESLint, Firebase JS SDK (`13.4.0`).
 - [frontend/.env.example](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/.env.example) — Documents `VITE_API_BASE_URL` and `VITE_FIREBASE_*` configuration.
-- [frontend/src/App.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/App.tsx) — Router mounting `LandingPage` (`/`), `LoginPage` (`/login`), protected `DashboardPage` (`/events`), protected `CreateEventPage` (`/events/new`), protected `EventAttendeesPage` (`/events/:eventId/attendees`), public `PublicEventPage` (`/e/:slug`), and `*`.
-- [frontend/src/index.css](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/index.css) — Vanilla CSS rules for shell, navigation, dashboard, create event form, attendee tables, and public event view.
+- [frontend/src/App.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/App.tsx) — Router mounting `LandingPage` (`/`), `LoginPage` (`/login`), protected `DashboardPage` (`/events`), protected `CreateEventPage` (`/events/new`), protected `EventAttendeesPage` (`/events/:eventId/attendees`), protected `CheckInPage` (`/events/:eventId/check-in`), public `PublicEventPage` (`/e/:slug`), and `*`.
+- [frontend/src/index.css](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/index.css) — Vanilla CSS rules for shell, navigation, dashboard, create event form, attendee tables, check-in view, and public event view.
 - [frontend/src/components/HeroOverride.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/HeroOverride.tsx) — Single-CTA hero (`View the app`) targeting `/events` or `/login?next=/events`.
 - [frontend/src/components/AppShell.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/AppShell.tsx) — Shared organizer navigation shell (`Seminar Hub` left, `Home`/`Events` centered, `Sign in` vs organizer email + `Sign Out` right).
 - [frontend/src/components/PublicShell.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/PublicShell.tsx) — Dedicated anonymous shell for attendees with brand header and footer, completely isolated from auth chrome.
-- [frontend/src/routes/DashboardPage.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/DashboardPage.tsx) — Organizer dashboard with owner-scoped event cards, Open/Close status toggle actions, and View Attendees navigation.
+- [frontend/src/routes/DashboardPage.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/DashboardPage.tsx) — Organizer dashboard with owner-scoped event cards, Open/Close status toggle actions, View Attendees navigation, and Check-in link.
 - [frontend/src/routes/CreateEventPage.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/CreateEventPage.tsx) — Event creation form (`title`, `description`, `location`, `starts_at`, `ends_at`, `capacity`) with client validation and redirect to `/events`.
 - [frontend/src/routes/EventAttendeesPage.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/EventAttendeesPage.tsx) — Attendee roster page showing full name, email, contact, check-in status, email status badge, and Resend Ticket trigger.
+- [frontend/src/routes/CheckInPage.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/CheckInPage.tsx) — Organizer check-in interface with mount-time event header loading, ticket UUID input, scanner auto-clear, and result status badges.
 - [frontend/src/routes/PublicEventPage.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/PublicEventPage.tsx) — Public event details and registration form at `/e/:slug`.
 - [frontend/src/routes/LoginPage.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/LoginPage.tsx) — Organizer login page with Google popup, allowlist 403 error feedback, `resolveReturnPath`, and authenticated redirect guard.
 - [frontend/src/routes/LandingPage.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/LandingPage.tsx) & [frontend/src/routes/PlaceholderPage.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/PlaceholderPage.tsx) — Public landing and placeholder routes.
-- [frontend/src/api/events.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/api/events.ts) — Typed API functions for organizer event CRUD, status toggling, attendee listing, and ticket resend.
+- [frontend/src/api/events.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/api/events.ts) — Typed API functions for organizer event CRUD, status toggling, attendee listing, ticket resend, and check-in (`checkInAttendee`).
 - [frontend/src/api/public.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/api/public.ts) — Typed API functions for public event lookup (`getPublicEvent`) and attendee registration (`registerAttendee`).
 - [frontend/src/lib/firebase.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/lib/firebase.ts) — Client Firebase App and Auth initialization.
 - [frontend/src/context/AuthContext.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/context/AuthContext.tsx) — `AuthProvider` and `useAuth()` hook with memory-only token storage (S4).
 - [frontend/src/components/ProtectedRoute.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/ProtectedRoute.tsx) — Route protection wrapper redirecting unauthenticated users to `/login?next=...`.
 - [frontend/src/api/client.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/api/client.ts) & [frontend/src/lib/apiClient.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/lib/apiClient.ts) — Typed API fetch wrapper with Bearer token injection.
-- Frontend tests: [public.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/api/public.test.ts), [PublicShell.test.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/PublicShell.test.tsx), [PublicEventPage.test.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/PublicEventPage.test.tsx), [events.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/api/events.test.ts), [CreateEventPage.test.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/CreateEventPage.test.tsx), [EventAttendeesPage.test.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/EventAttendeesPage.test.tsx), [dashboard.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/dashboard.test.ts), [hero.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/hero.test.ts), [nav.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/nav.test.ts), [redirect.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/redirect.test.ts), [client.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/api/client.test.ts), [apiClient.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/lib/apiClient.test.ts), [routes.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/routes.test.ts), [AuthContext.test.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/context/AuthContext.test.tsx) (85 passing Vitest tests across 14 test files).
+- Frontend tests: [CheckInPage.test.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/CheckInPage.test.tsx), [public.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/api/public.test.ts), [PublicShell.test.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/PublicShell.test.tsx), [PublicEventPage.test.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/PublicEventPage.test.tsx), [events.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/api/events.test.ts), [CreateEventPage.test.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/CreateEventPage.test.tsx), [EventAttendeesPage.test.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/EventAttendeesPage.test.tsx), [dashboard.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/dashboard.test.ts), [hero.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/hero.test.ts), [nav.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/components/nav.test.ts), [redirect.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/redirect.test.ts), [client.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/api/client.test.ts), [apiClient.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/lib/apiClient.test.ts), [routes.test.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/routes/routes.test.ts), [AuthContext.test.tsx](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/src/context/AuthContext.test.tsx) (97 passing Vitest tests across 15 test files).
 - Frontend config: [frontend/vite.config.ts](file:///C:/Users/JoseMyrsonOBeros/Documents/Projects/Seminar-Registration-System/frontend/vite.config.ts) (`/static` dev server proxy to `:8000`).
 
 ---
@@ -168,6 +191,18 @@ All architectural, security, and data-integrity rules in [specs/constitution.md]
     - To remain compatible with SQLAlchemy 2.x autobegun sessions in production and test fixtures, `services/registration.py` never calls `Session.begin()`. It uses `try / db.commit() / db.refresh() / except / db.rollback()`, ensuring no `InvalidRequestError` is thrown on active transactions.
 13. **Anonymous Public Shell Isolation (S1, Axiom 6):**
     - `/e/:slug` is wrapped in `PublicShell`, completely independent of `AppShell`, `useAuth`, and organizer navigation. No `Sign in`, organizer email, or `Sign Out` buttons appear on public attendee pages.
+14. **Atomic Conditional Check-In Claim (D6):**
+    - `claim_check_in` executes `UPDATE registrations SET checked_in_at = :now WHERE id = :id AND checked_in_at IS NULL` with `synchronize_session=False`.
+    - Single SQL write, inspecting `cursor.rowcount` (1 = `checked_in`, 0 = `already_checked_in`). Eliminates check-then-act concurrency race conditions entirely.
+15. **Ownership-First Access Control & Masked 404s (S5):**
+    - `check_in_attendee` verifies event ownership via `get_owned_event(organizer_id, event_id)` *before* checking token existence.
+    - If an organizer attempts to check in against an event they do not own, or if the event does not exist, the API immediately returns `404 event_not_found`, masking non-owned event existence and preventing token fishing across organizers.
+16. **Naive Second-Precision Timestamp Truncation (D10):**
+    - MySQL 8 `DATETIME` stores zero fractional seconds by default.
+    - `now` is truncated via `.replace(microsecond=0)` before the conditional update, ensuring exact byte-for-byte timestamp matching between the first claim and subsequent idempotent repeat scans. Any timezone-aware `datetime` is rejected with `ValueError`.
+17. **Mount-Time Event Header Loading & Zero QR Token Disclosure (S4, S8):**
+    - `CheckInPage.tsx` loads event details on mount (`loadCheckInEvent`) to display the event title and immediately surface `"Event not found"` for unauthorized/missing events or redirect on `401`.
+    - `CheckInResult`, `CheckInAttendee`, API responses, client state, and DOM elements strictly omit `qr_token`, ensuring zero client-side disclosure of attendee QR tokens.
 
 ---
 
@@ -176,49 +211,53 @@ All architectural, security, and data-integrity rules in [specs/constitution.md]
 ### Backend Pytest Suite
 Ran `.venv\Scripts\python -m pytest` from `backend/`:
 ```text
-collected 190 items
+collected 222 items
 
-tests\test_alembic_config.py ..                                          [  1%]
-tests\test_auth_api.py ........                                          [  5%]
-tests\test_auth_unit.py ......                                           [  8%]
-tests\test_cors.py ...                                                   [ 10%]
-tests\test_db_guard.py ..........                                        [ 15%]
-tests\test_db_integration.py ..........                                  [ 20%]
-tests\test_email_fallback.py ...                                         [ 22%]
-tests\test_errors.py ........                                            [ 26%]
-tests\test_event_schemas.py .......                                      [ 30%]
-tests\test_events_api.py .....                                           [ 32%]
-tests\test_events_repository.py ..                                       [ 33%]
-tests\test_events_service.py ...                                         [ 35%]
-tests\test_health.py .                                                   [ 35%]
-tests\test_migrations.py ...                                             [ 37%]
-tests\test_models.py ...............................                     [ 53%]
-tests\test_public_api.py ..........                                      [ 58%]
-tests\test_public_repository.py .......                                  [ 62%]
-tests\test_qr.py ....                                                    [ 64%]
-tests\test_registration_service.py ........s                             [ 69%]
-tests\test_resend_gateway.py ..                                          [ 70%]
-tests\test_settings.py ............                                      [ 76%]
-tests\test_slug.py ...                                                   [ 78%]
-tests\test_static_qr.py .                                                [ 78%]
-tests\test_ticket_delivery.py .....                                      [ 81%]
-tests\test_ticket_email.py .                                             [ 82%]
+tests\test_alembic_config.py ..                                          [  0%]
+tests\test_auth_api.py ........                                          [  4%]
+tests\test_auth_unit.py ......                                           [  7%]
+tests\test_check_in_api.py .......                                       [ 10%]
+tests\test_check_in_repository.py .....                                  [ 12%]
+tests\test_check_in_schemas.py ............                              [ 18%]
+tests\test_check_in_service.py .......                                   [ 21%]
+tests\test_cors.py ...                                                   [ 22%]
+tests\test_db_guard.py ..........                                        [ 27%]
+tests\test_db_integration.py ..........                                  [ 31%]
+tests\test_email_fallback.py ...                                         [ 32%]
+tests\test_errors.py .........                                           [ 36%]
+tests\test_event_schemas.py .......                                      [ 40%]
+tests\test_events_api.py .....                                           [ 42%]
+tests\test_events_repository.py ..                                       [ 43%]
+tests\test_events_service.py ...                                         [ 44%]
+tests\test_health.py .                                                   [ 45%]
+tests\test_migrations.py ...                                             [ 46%]
+tests\test_models.py ...............................                     [ 60%]
+tests\test_public_api.py ..........                                      [ 64%]
+tests\test_public_repository.py .......                                  [ 68%]
+tests\test_qr.py ....                                                    [ 70%]
+tests\test_registration_service.py ........s                             [ 74%]
+tests\test_resend_gateway.py ..                                          [ 75%]
+tests\test_settings.py ............                                      [ 81%]
+tests\test_slug.py ...                                                   [ 82%]
+tests\test_static_qr.py .                                                [ 82%]
+tests\test_ticket_delivery.py .....                                      [ 85%]
+tests\test_ticket_email.py .                                             [ 85%]
 tests\test_validation.py ..................................              [100%]
 
-================== 189 passed, 1 skipped, 1 warning in 2.84s ==================
+================== 221 passed, 1 skipped, 1 warning in 3.12s ==================
 ```
 
 ### Frontend Test & Build Suite
 Ran `npm.cmd --prefix frontend run test`, `npm.cmd --prefix frontend run lint`, and `npm.cmd --prefix frontend run build`:
 ```text
-Test Files  14 passed (14)
-     Tests  85 passed (85)
+Test Files  15 passed (15)
+     Tests  97 passed (97)
 
 eslint . -> clean (0 errors, 0 warnings)
 tsc -b && vite build -> production build clean (0 errors)
-dist/assets/index-CeOC8LS_.css    5.94 kB │ gzip:   1.52 kB
-dist/assets/index-pUNWf8sw.js   386.38 kB │ gzip: 118.24 kB
-✓ built in 299ms
+dist/assets/index-DkUffpXb.css    6.61 kB │ gzip:   1.68 kB
+dist/assets/index-CGc41hC5.js   391.80 kB │ gzip: 119.86 kB
+✓ built in 309ms
 ```
 
 ---
@@ -248,13 +287,16 @@ npm.cmd run dev
 
 ---
 
-## 6. Known Limitations & Next Workstream Handoff (WS7: Check-in)
+## 6. Known Limitations & Next Workstream Handoff (WS8: Quality, E2E & Hardening)
 
-- **WS6 Scope Boundaries:**
-  - `POST /api/public/events/{slug}/registrations` persists a UUID4 `qr_token`, returns `201 email_status = "pending"`, and executes background delivery.
-  - Generates deterministic PNG artifacts at `uploads/qrcodes/{qr_token}.png`, statically served at `/static/qrcodes/{qr_token}.png`.
-  - Sends email with inline CID QR image and static link fallback via Resend SDK (or logs console note with `email_status = "skipped"` when key is absent/placeholder).
-- **Next Up — WS7 (Check-in Web Page & Verification):**
-  - Check-in organizer interface and manual/scanner token input.
-  - `POST /api/events/{id}/check-in` atomic update with conditional `UPDATE registrations SET checked_in_at = ... WHERE checked_in_at IS NULL` (D6).
-  - Check-in result matrix (`checked_in`, `already_checked_in`, `wrong_event`, `invalid_token`).
+- **WS7 Scope Deliverables Completed:**
+  - Organizer check-in interface mounted at `/events/:eventId/check-in` in `AppShell` with mount-time event header loading and token scanner input.
+  - `POST /api/events/{id}/check-in` atomic conditional update with `UPDATE registrations SET checked_in_at = :now WHERE id = :id AND checked_in_at IS NULL` (D6).
+  - Check-in result matrix (`checked_in`, `already_checked_in`, `wrong_event`, `not_found`).
+  - Strict ownership check before token lookup to mask non-owned events as 404 per S5.
+  - Check-in permitted on closed events; zero `qr_token` disclosure in API responses, logs, or UI rendering.
+  - Pre-commit attendee scalar capture preventing post-commit lazy-load ORM expiration.
+- **Next Up — WS8 (Quality, E2E & Milestone 1 Verification):**
+  - End-to-end integration and smoke verification across all 7 workstreams.
+  - Verification of full attendee lifecycle: Organizer creates event -> Attendee registers on public page -> Background task generates QR and sends email -> Organizer checks attendee in using QR token.
+  - Final Milestone 1 demo hardening, security audit check against constitution, and release notes.

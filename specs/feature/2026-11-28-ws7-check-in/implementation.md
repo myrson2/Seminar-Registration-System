@@ -7,7 +7,7 @@
 ## 1. Stack & Tooling
 
 ```powershell
-uv run --no-sync python -m pytest
+.venv\Scripts\python -m pytest
 npm.cmd --prefix frontend run test
 npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend run build
@@ -42,13 +42,17 @@ backend/
     └── test_errors.py
 frontend/
 └── src/
-    ├── api/events.ts
+    ├── api/
+    │   ├── events.ts
+    │   └── events.test.ts
     ├── App.tsx
     ├── index.css
     └── routes/
         ├── CheckInPage.tsx
         ├── CheckInPage.test.tsx
         ├── DashboardPage.tsx
+        ├── dashboard.test.ts
+        ├── routes.test.ts
         └── index.ts
 README.md
 ```
@@ -124,18 +128,22 @@ def claim_check_in(
     registration_id: int,
     checked_in_at: datetime,
 ) -> tuple[bool, datetime]:
-    result = db.execute(
-        update(Registration)
-        .where(
-            Registration.id == registration_id,
-            Registration.checked_in_at.is_(None),
+    try:
+        result = db.execute(
+            update(Registration)
+            .where(
+                Registration.id == registration_id,
+                Registration.checked_in_at.is_(None),
+            )
+            .values(checked_in_at=checked_in_at)
+            .execution_options(synchronize_session=False)
         )
-        .values(checked_in_at=checked_in_at)
-        .execution_options(synchronize_session=False)
-    )
-    if result.rowcount == 1:
-        db.commit()
-        return True, checked_in_at
+        if result.rowcount == 1:
+            db.commit()
+            return True, checked_in_at
+    except Exception:
+        db.rollback()
+        raise
 
     db.rollback()
     stored = db.scalar(
@@ -156,6 +164,9 @@ def check_in_attendee(
     token: str,
     now: datetime | None = None,
 ) -> CheckInResult:
+    if now is not None and now.tzinfo is not None:
+        raise ValueError("now must be a naive local datetime")
+
     get_owned_event(db, event_id, organizer_id)
     registration = get_registration_by_token(db, token)
 
@@ -164,17 +175,24 @@ def check_in_attendee(
     if registration.event_id != event_id:
         raise DomainError("wrong_event", "QR token belongs to another event")
 
-    effective_now = now or datetime.now()
+    # Capture scalar fields before claim_check_in commit/rollback expires ORM instance
+    reg_id = registration.id
+    full_name = registration.full_name
+    email = registration.email
+    existing_checked_in_at = registration.checked_in_at
 
-    if registration.checked_in_at is not None:
-        return build_result("already_checked_in", registration.checked_in_at, registration)
+    if existing_checked_in_at is not None:
+        return build_result("already_checked_in", existing_checked_in_at, full_name, email)
 
-    claimed, stored_at = claim_check_in(db, registration.id, effective_now)
-    result_name = "checked_in" if claimed else "already_checked_in"
-    return build_result(result_name, stored_at, registration)
+    effective_now = (now if now is not None else datetime.now()).replace(microsecond=0)
+    claimed, stored_at = claim_check_in(db, reg_id, effective_now)
+    result_name: Literal["checked_in", "already_checked_in"] = (
+        "checked_in" if claimed else "already_checked_in"
+    )
+    return build_result(result_name, stored_at, full_name, email)
 ```
 
-`build_result` copies `full_name`, `email`, and stored `checked_in_at` into `CheckInAttendee`; it never copies `qr_token`. No `Session.begin()` call: SQLAlchemy autobegin is preserved, matching the WS5 discipline.
+`build_result` accepts extracted `full_name`, `email`, and `checked_in_at` to construct `CheckInAttendee`; it never copies or exposes `qr_token` and avoids post-commit lazy-load queries. Check-in succeeds regardless of `event.status` (`open` or `closed`). No `Session.begin()` call: SQLAlchemy autobegin is preserved, matching the WS5 discipline.
 
 Route addition in `backend/app/api/events.py`:
 
@@ -196,6 +214,39 @@ Error map additions:
 ```python
 STATUS_BY_CODE["not_found"] = 404
 STATUS_BY_CODE["wrong_event"] = 409
+```
+
+Frontend seams and error copy in `frontend/src/routes/CheckInPage.tsx`:
+
+```typescript
+export interface LoadCheckInEventOptions {
+  token: string | null;
+  eventId: number;
+  getEventFn?: (token: string, eventId: number) => Promise<EventDetail>;
+  setEvent: (ev: EventDetail | null) => void;
+  setError: (err: string | null) => void;
+  setLoading: (loading: boolean) => void;
+  logout: () => Promise<void>;
+  navigate: (to: string, options?: { replace?: boolean }) => void;
+}
+
+export interface HandleCheckInActionOptions {
+  token: string | null;
+  eventId: number;
+  qrToken: string;
+  checkInFn?: (token: string, eventId: number, qrToken: string) => Promise<CheckInResult>;
+  setResultState: (result: CheckInResult | null) => void;
+  setErrorState: (err: string | null) => void;
+  clearInputState?: () => void;
+}
+
+export const CHECK_IN_ERROR_MESSAGES: Record<string, string> = {
+  wrong_event: "This ticket belongs to a different event",
+  not_found: "Ticket not found",
+  validation_error: "Invalid QR token",
+  event_not_found: "Event not found",
+  invalid_token: "Authentication required. Please sign in again.",
+};
 ```
 
 ## 5. API Contracts
@@ -250,6 +301,20 @@ sequenceDiagram
     participant Repo as CheckInRepository
     participant DB as MySQL
 
+    Note over UI,API: Page Mount (Header Load)
+    UI->>API: GET /api/events/{id}
+    API->>Auth: verify Firebase ID token + allowlist
+    Auth-->>API: Organizer
+    API->>Repo: get_event_with_count(db, id, organizer.id)
+    alt event not owned / missing
+        Repo-->>API: 404 event_not_found
+        API-->>UI: 404 event_not_found (render "Event not found")
+    else event owned
+        Repo-->>API: EventOut
+        API-->>UI: 200 EventDetail (render title header)
+    end
+
+    Note over UI,API: Token Submission
     UI->>API: POST /events/{id}/check-in {token}
     API->>Auth: verify Firebase ID token + allowlist
     Auth-->>API: Organizer
@@ -274,7 +339,7 @@ sequenceDiagram
             Svc-->>API: 200 already_checked_in
         end
     end
-    API-->>UI: CheckInResult
+    API-->>UI: CheckInResult (input cleared, badge rendered)
 ```
 
 ## 7. Failure Handling
@@ -283,7 +348,8 @@ sequenceDiagram
 |---|---:|---|---|
 | Missing/invalid Firebase token | 401 | `invalid_token` | Existing auth dependency; no DB lookup |
 | Organizer not allowlisted | 403 | `organizer_not_allowed` | Existing auth dependency |
-| Event unknown or not owned | 404 | `event_not_found` | Checked before token lookup |
+| Event unknown or not owned on mount | 404 | `event_not_found` | Renders "Event not found" banner on page load |
+| Event unknown or not owned on check-in | 404 | `event_not_found` | Checked before token lookup |
 | Malformed/blank/uppercase token | 422 | `validation_error` | Pydantic field validator |
 | Unknown canonical UUID4 | 404 | `not_found` | `QR token not found` |
 | Token belongs to another event | 409 | `wrong_event` | Neither row is modified |
