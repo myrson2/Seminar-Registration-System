@@ -65,10 +65,19 @@ describe('PublicEventPage & PublicEventView (FR-8)', () => {
     expect(html).toContain('open');
     expect(html).toContain('2 / 3 registered');
 
+    expect(html).toContain('for="full_name"');
+    expect(html).toContain('id="full_name"');
     expect(html).toContain('name="full_name"');
+    expect(html).toContain('for="email"');
+    expect(html).toContain('id="email"');
     expect(html).toContain('name="email"');
+    expect(html).toContain('for="organization"');
+    expect(html).toContain('id="organization"');
     expect(html).toContain('name="organization"');
+    expect(html).toContain('for="contact_number"');
+    expect(html).toContain('id="contact_number"');
     expect(html).toContain('name="contact_number"');
+    expect(html).not.toContain('style="');
     expect(html).not.toMatch(/<button[^>]*type="submit"[^>]*disabled/);
 
     // Strict anonymous shell isolation

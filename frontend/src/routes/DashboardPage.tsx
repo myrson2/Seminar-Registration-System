@@ -131,17 +131,7 @@ export default function DashboardPage({ initialEvents }: DashboardPageProps) {
     <AppShell mainClassName="dashboard-main">
       <div className="dashboard">
         {error && (
-          <div
-            role="alert"
-            style={{
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#dc2626',
-              borderRadius: '8px',
-              padding: '12px 16px',
-              fontSize: '0.875rem',
-            }}
-          >
+          <div role="alert" className="alert alert--error">
             {error}
           </div>
         )}
@@ -198,36 +188,17 @@ export default function DashboardPage({ initialEvents }: DashboardPageProps) {
                     {`Share link (/e/${event.slug})`}
                   </Link>
 
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginTop: '8px',
-                      paddingTop: '8px',
-                      borderTop: '1px solid var(--color-border)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                  <div className="action-row">
+                    <div className="action-group">
                       <Link
                         to={`/events/${event.id}/attendees`}
-                        style={{
-                          fontSize: '0.875rem',
-                          fontWeight: 600,
-                          color: 'var(--color-primary)',
-                          textDecoration: 'none',
-                        }}
+                        className="action-link"
                       >
                         View Attendees
                       </Link>
                       <Link
                         to={`/events/${event.id}/check-in`}
-                        style={{
-                          fontSize: '0.875rem',
-                          fontWeight: 600,
-                          color: 'var(--color-primary)',
-                          textDecoration: 'none',
-                        }}
+                        className="action-link"
                       >
                         Check-in
                       </Link>
@@ -243,12 +214,7 @@ export default function DashboardPage({ initialEvents }: DashboardPageProps) {
                           setError
                         );
                       }}
-                      className="hero__btn hero__btn--secondary"
-                      style={{
-                        minHeight: '28px',
-                        padding: '0 10px',
-                        fontSize: '0.8125rem',
-                      }}
+                      className="hero__btn hero__btn--secondary hero__btn--sm"
                     >
                       {event.status === 'open' ? 'Close Event' : 'Open Event'}
                     </button>

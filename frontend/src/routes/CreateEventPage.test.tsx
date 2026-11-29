@@ -31,10 +31,23 @@ describe('CreateEventPage (FR-8)', () => {
     );
 
     expect(html).toContain('Create Seminar Event');
+    expect(html).toContain('for="title"');
+    expect(html).toContain('id="title"');
     expect(html).toContain('name="title"');
+    expect(html).toContain('for="description"');
+    expect(html).toContain('id="description"');
+    expect(html).toContain('name="description"');
+    expect(html).toContain('for="location"');
+    expect(html).toContain('id="location"');
     expect(html).toContain('name="location"');
+    expect(html).toContain('for="starts_at"');
+    expect(html).toContain('id="starts_at"');
     expect(html).toContain('name="starts_at"');
+    expect(html).toContain('for="ends_at"');
+    expect(html).toContain('id="ends_at"');
     expect(html).toContain('name="ends_at"');
+    expect(html).toContain('for="capacity"');
+    expect(html).toContain('id="capacity"');
     expect(html).toContain('name="capacity"');
     expect(html).toContain('Create Event');
   });

@@ -202,7 +202,7 @@ cd backend
 .venv\Scripts\python -m alembic heads
 
 # 4. Run the fresh MySQL migration and constraint gate (requires TEST_DATABASE_URL)
-$env:TEST_DATABASE_URL = "mysql+pymysql://root:Beros_Oreo!23@127.0.0.1:3306/seminar_registration_test?charset=utf8mb4"
+$env:TEST_DATABASE_URL = "mysql+pymysql://<user>:<password>@127.0.0.1:3306/seminar_registration_test?charset=utf8mb4"
 .venv\Scripts\python -m pytest tests/test_fresh_migration.py
 ```
 

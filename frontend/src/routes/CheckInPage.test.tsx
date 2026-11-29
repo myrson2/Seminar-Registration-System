@@ -75,6 +75,9 @@ describe('CheckInPage rendering and seams (FR-7)', () => {
     expect(html).toContain('Ticket Token (Scan or Type)');
     expect(html).toContain('Check In Attendee');
     expect(html).toContain('Check-in Confirmed');
+    expect(html).toContain('role="status"');
+    expect(html).toContain('aria-live="polite"');
+    expect(html).toContain('badge--checked-in');
     expect(html).toContain('Jane Doe');
     expect(html).toContain('jane@example.com');
     expect(html).toContain('2026-11-28 10:20');
@@ -113,6 +116,7 @@ describe('CheckInPage rendering and seams (FR-7)', () => {
 
     expect(html).toContain('Already Checked In');
     expect(html).toContain('already_checked_in');
+    expect(html).toContain('badge--already-checked-in');
   });
 
   describe('loadCheckInEvent seam', () => {

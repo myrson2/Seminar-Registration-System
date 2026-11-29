@@ -92,53 +92,12 @@ export default function LoginPage() {
 
   return (
     <AppShell>
-      <div
-        style={{
-          maxWidth: '420px',
-          width: '100%',
-          margin: 'auto',
-          backgroundColor: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: '12px',
-          padding: '36px 32px',
-          boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
-          textAlign: 'center',
-        }}
-      >
-        <h1
-          style={{
-            fontSize: '1.75rem',
-            fontWeight: 800,
-            color: 'var(--color-text)',
-            marginBottom: '8px',
-          }}
-        >
-          Organizer Login
-        </h1>
-        <p
-          style={{
-            fontSize: '0.9375rem',
-            color: 'var(--color-muted)',
-            marginBottom: '28px',
-          }}
-        >
-          Sign in with your Google account to manage seminar events.
-        </p>
+      <div className="surface auth-card">
+        <h1>Organizer Login</h1>
+        <p>Sign in with your Google account to manage seminar events.</p>
 
         {error && (
-          <div
-            role="alert"
-            style={{
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#dc2626',
-              borderRadius: '8px',
-              padding: '12px 16px',
-              fontSize: '0.875rem',
-              marginBottom: '20px',
-              textAlign: 'left',
-            }}
-          >
+          <div role="alert" className="alert alert--error">
             {error}
           </div>
         )}
@@ -147,25 +106,13 @@ export default function LoginPage() {
           type="button"
           onClick={handleGoogleSignIn}
           disabled={submitting}
-          className="hero__btn hero__btn--primary"
-          style={{
-            width: '100%',
-            cursor: submitting ? 'not-allowed' : 'pointer',
-            opacity: submitting ? 0.7 : 1,
-          }}
+          className="hero__btn hero__btn--primary hero__btn--block"
         >
           {submitting ? 'Signing in...' : 'Sign in with Google'}
         </button>
 
-        <div style={{ marginTop: '24px' }}>
-          <Link
-            to="/"
-            style={{
-              fontSize: '0.875rem',
-              color: 'var(--color-muted)',
-              textDecoration: 'none',
-            }}
-          >
+        <div className="auth-card__footer">
+          <Link to="/" className="back-link">
             ← Back to Home
           </Link>
         </div>

@@ -164,14 +164,6 @@ export interface PublicEventViewProps {
   onSubmit: (e: FormEvent) => void;
 }
 
-const inputStyle = {
-  width: '100%',
-  padding: '8px 12px',
-  borderRadius: '6px',
-  border: '1px solid var(--color-border)',
-  fontSize: '1rem',
-} as const;
-
 export function PublicEventView({
   loading,
   event,
@@ -187,64 +179,27 @@ export function PublicEventView({
 
   return (
     <PublicShell>
-      <div
-        style={{
-          maxWidth: '680px',
-          width: '100%',
-          margin: '0 auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '24px',
-        }}
-      >
+      <div className="content-stack">
         {loading ? (
-          <p style={{ color: 'var(--color-muted)' }}>Loading event...</p>
+          <p className="state-line">Loading event...</p>
         ) : showNotFound ? (
-          <section
-            style={{
-              backgroundColor: 'var(--color-surface)',
-              border: '1px solid var(--color-border)',
-              borderRadius: '12px',
-              padding: '32px',
-              textAlign: 'center',
-            }}
-          >
-            <h1 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '0 0 8px 0' }}>
+          <section className="surface state-empty">
+            <h1 className="dashboard__empty-title">
               Event not found
             </h1>
-            <p style={{ color: 'var(--color-muted)', margin: 0 }}>
+            <p className="state-line">
               The seminar you are looking for does not exist or may have been removed.
             </p>
           </section>
         ) : !event ? (
-          <div
-            role="alert"
-            style={{
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#dc2626',
-              borderRadius: '8px',
-              padding: '12px 16px',
-              fontSize: '0.875rem',
-            }}
-          >
+          <div role="alert" className="alert alert--error">
             {error ?? 'Unable to load event.'}
           </div>
         ) : (
           <>
-            <section
-              style={{
-                backgroundColor: 'var(--color-surface)',
-                border: '1px solid var(--color-border)',
-                borderRadius: '12px',
-                padding: '24px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '12px',
-              }}
-            >
+            <section className="surface form-grid">
               <div className="dashboard__card-top">
-                <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0 }}>
+                <h1 className="page-title">
                   {event.title}
                 </h1>
                 <span
@@ -259,218 +214,130 @@ export function PublicEventView({
               </div>
 
               {event.description && (
-                <p style={{ margin: 0, lineHeight: 1.5, color: 'var(--color-text)' }}>
+                <p className="detail-row">
                   {event.description}
                 </p>
               )}
 
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px',
-                  paddingTop: '8px',
-                  borderTop: '1px solid var(--color-border)',
-                  fontSize: '0.9375rem',
-                  color: 'var(--color-muted)',
-                }}
-              >
-                <p style={{ margin: 0 }}>
-                  <strong style={{ color: 'var(--color-text)' }}>Location:</strong>{' '}
+              <div className="detail-stack">
+                <p className="detail-row">
+                  <strong>Location:</strong>{' '}
                   {event.location}
                 </p>
-                <p style={{ margin: 0 }}>
-                  <strong style={{ color: 'var(--color-text)' }}>Schedule:</strong>{' '}
+                <p className="detail-row">
+                  <strong>Schedule:</strong>{' '}
                   {formatScheduleTimestamp(event.starts_at)} &ndash;{' '}
                   {formatScheduleTimestamp(event.ends_at)}
                 </p>
-                <p style={{ margin: 0 }}>
-                  <strong style={{ color: 'var(--color-text)' }}>Availability:</strong>{' '}
+                <p className="detail-row">
+                  <strong>Availability:</strong>{' '}
                   {`${event.registered_count} / ${event.capacity} registered`}
                 </p>
               </div>
             </section>
 
             {receipt ? (
-              <section
-                role="status"
-                style={{
-                  backgroundColor: '#f0fdf4',
-                  border: '1px solid #bbf7d0',
-                  borderRadius: '12px',
-                  padding: '24px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                }}
-              >
-                <h2 style={{ fontSize: '1.375rem', fontWeight: 700, margin: 0, color: '#166534' }}>
+              <section role="status" className="surface alert--success form-grid">
+                <h2 className="section-title">
                   Registration Confirmed
                 </h2>
-                <p style={{ margin: 0, color: '#166534' }}>
+                <p className="detail-row">
                   Your registration for <strong>{receipt.event_title}</strong> has been received.
                 </p>
-                <div style={{ fontSize: '0.9375rem', color: 'var(--color-text)' }}>
-                  <p style={{ margin: '4px 0' }}>
+                <div className="detail-stack">
+                  <p className="detail-row">
                     <strong>Attendee:</strong> {receipt.full_name}
                   </p>
-                  <p style={{ margin: '4px 0' }}>
+                  <p className="detail-row">
                     <strong>Email:</strong> {receipt.email}
                   </p>
                 </div>
               </section>
             ) : (
-              <section
-                style={{
-                  backgroundColor: 'var(--color-surface)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: '12px',
-                  padding: '24px',
-                }}
-              >
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 16px 0' }}>
+              <section className="surface">
+                <h2 className="section-title">
                   Attendee Registration
                 </h2>
 
                 {event.status !== 'open' && (
-                  <div
-                    role="status"
-                    style={{
-                      backgroundColor: '#f1f5f9',
-                      border: '1px solid var(--color-border)',
-                      color: '#334155',
-                      borderRadius: '8px',
-                      padding: '12px 16px',
-                      fontSize: '0.875rem',
-                      marginBottom: '16px',
-                    }}
-                  >
+                  <div role="status" className="alert alert--neutral">
                     Registration for this event is closed.
                   </div>
                 )}
 
                 {event.status === 'open' && event.registered_count >= event.capacity && (
-                  <div
-                    role="status"
-                    style={{
-                      backgroundColor: '#fffbeb',
-                      border: '1px solid #fde68a',
-                      color: '#92400e',
-                      borderRadius: '8px',
-                      padding: '12px 16px',
-                      fontSize: '0.875rem',
-                      marginBottom: '16px',
-                    }}
-                  >
+                  <div role="status" className="alert alert--warning">
                     This event has reached maximum capacity.
                   </div>
                 )}
 
                 {error && (
-                  <div
-                    role="alert"
-                    style={{
-                      backgroundColor: '#fef2f2',
-                      border: '1px solid #fecaca',
-                      color: '#dc2626',
-                      borderRadius: '8px',
-                      padding: '12px 16px',
-                      fontSize: '0.875rem',
-                      marginBottom: '16px',
-                    }}
-                  >
+                  <div role="alert" className="alert alert--error">
                     {error}
                   </div>
                 )}
 
-                <form
-                  onSubmit={onSubmit}
-                  style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
-                >
-                  <div>
-                    <label
-                      style={{
-                        display: 'block',
-                        fontSize: '0.875rem',
-                        fontWeight: 600,
-                        marginBottom: '6px',
-                      }}
-                    >
+                <form onSubmit={onSubmit} className="form-grid">
+                  <div className="field">
+                    <label htmlFor="full_name" className="field__label">
                       Full Name
                     </label>
                     <input
+                      id="full_name"
                       type="text"
                       name="full_name"
                       value={formData.full_name}
                       onChange={(e) => onFieldChange('full_name', e.target.value)}
                       required
-                      style={inputStyle}
+                      className="field__input"
                     />
                   </div>
 
-                  <div>
-                    <label
-                      style={{
-                        display: 'block',
-                        fontSize: '0.875rem',
-                        fontWeight: 600,
-                        marginBottom: '6px',
-                      }}
-                    >
+                  <div className="field">
+                    <label htmlFor="email" className="field__label">
                       Email Address
                     </label>
                     <input
+                      id="email"
                       type="email"
                       name="email"
                       value={formData.email}
                       onChange={(e) => onFieldChange('email', e.target.value)}
                       required
-                      style={inputStyle}
+                      className="field__input"
                     />
                   </div>
 
-                  <div>
-                    <label
-                      style={{
-                        display: 'block',
-                        fontSize: '0.875rem',
-                        fontWeight: 600,
-                        marginBottom: '6px',
-                      }}
-                    >
+                  <div className="field">
+                    <label htmlFor="organization" className="field__label">
                       Organization (Optional)
                     </label>
                     <input
+                      id="organization"
                       type="text"
                       name="organization"
                       value={formData.organization ?? ''}
                       onChange={(e) => onFieldChange('organization', e.target.value)}
-                      style={inputStyle}
+                      className="field__input"
                     />
                   </div>
 
-                  <div>
-                    <label
-                      style={{
-                        display: 'block',
-                        fontSize: '0.875rem',
-                        fontWeight: 600,
-                        marginBottom: '6px',
-                      }}
-                    >
+                  <div className="field">
+                    <label htmlFor="contact_number" className="field__label">
                       Contact Number
                     </label>
                     <input
+                      id="contact_number"
                       type="tel"
                       name="contact_number"
                       value={formData.contact_number}
                       onChange={(e) => onFieldChange('contact_number', e.target.value)}
                       required
-                      style={inputStyle}
+                      className="field__input"
                     />
                   </div>
 
-                  <div style={{ marginTop: '8px' }}>
+                  <div className="field">
                     <button
                       type="submit"
                       disabled={
@@ -478,8 +345,7 @@ export function PublicEventView({
                         event.status !== 'open' ||
                         event.registered_count >= event.capacity
                       }
-                      className="hero__btn hero__btn--primary"
-                      style={{ width: '100%' }}
+                      className="hero__btn hero__btn--primary hero__btn--block"
                     >
                       {submitting ? 'Submitting...' : 'Submit Registration'}
                     </button>

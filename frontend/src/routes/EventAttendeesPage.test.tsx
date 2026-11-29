@@ -55,6 +55,8 @@ describe('EventAttendeesPage (FR-10)', () => {
     );
 
     expect(html).toContain('Event Attendees');
+    expect(html).toContain('Attendee roster');
+    expect(html).toContain('scope="col"');
     expect(html).toContain('Jane Doe');
     expect(html).toContain('jane@example.com');
     expect(html).toContain('sent');

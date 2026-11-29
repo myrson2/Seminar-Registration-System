@@ -94,137 +94,77 @@ export default function EventAttendeesPage({ initialAttendees }: EventAttendeesP
 
   return (
     <AppShell mainClassName="dashboard-main">
-      <div style={{ maxWidth: '960px', width: '100%', margin: '0 auto' }}>
-        <div style={{ marginBottom: '24px' }}>
+      <div className="dashboard">
+        <div>
           <Link
             to="/events"
-            style={{
-              fontSize: '0.875rem',
-              color: 'var(--color-muted)',
-              textDecoration: 'none',
-              display: 'inline-block',
-              marginBottom: '12px',
-            }}
+            className="back-link"
           >
             ← Back to Events
           </Link>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0 }}>
+          <h1 className="page-title">
             Event Attendees
           </h1>
         </div>
 
         {error && (
-          <div
-            role="alert"
-            style={{
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#dc2626',
-              borderRadius: '8px',
-              padding: '12px 16px',
-              fontSize: '0.875rem',
-              marginBottom: '16px',
-            }}
-          >
+          <div role="alert" className="alert alert--error">
             {error}
           </div>
         )}
 
         {message && (
-          <div
-            role="status"
-            style={{
-              backgroundColor: '#f0fdf4',
-              border: '1px solid #bbf7d0',
-              color: '#166534',
-              borderRadius: '8px',
-              padding: '12px 16px',
-              fontSize: '0.875rem',
-              marginBottom: '16px',
-            }}
-          >
+          <div role="status" className="alert alert--success">
             {message}
           </div>
         )}
 
         {loading ? (
-          <p style={{ color: 'var(--color-muted)' }}>Loading attendees...</p>
+          <p className="state-line">Loading attendees...</p>
         ) : attendees.length === 0 ? (
-          <div
-            style={{
-              backgroundColor: 'var(--color-surface)',
-              border: '1px solid var(--color-border)',
-              borderRadius: '12px',
-              padding: '32px',
-              textAlign: 'center',
-            }}
-          >
-            <p style={{ color: 'var(--color-muted)', margin: 0 }}>
+          <div className="surface state-empty">
+            <p className="state-line">
               No attendees have registered for this event yet.
             </p>
           </div>
         ) : (
-          <div
-            style={{
-              backgroundColor: 'var(--color-surface)',
-              border: '1px solid var(--color-border)',
-              borderRadius: '12px',
-              overflow: 'hidden',
-            }}
-          >
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+          <div className="surface data-table__wrap">
+            <table className="data-table">
+              <caption className="visually-hidden">Attendee roster</caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid var(--color-border)', backgroundColor: '#f8fafc' }}>
-                  <th style={{ padding: '12px 16px', fontSize: '0.8125rem', color: 'var(--color-muted)' }}>Name</th>
-                  <th style={{ padding: '12px 16px', fontSize: '0.8125rem', color: 'var(--color-muted)' }}>Email</th>
-                  <th style={{ padding: '12px 16px', fontSize: '0.8125rem', color: 'var(--color-muted)' }}>Contact</th>
-                  <th style={{ padding: '12px 16px', fontSize: '0.8125rem', color: 'var(--color-muted)' }}>Email Status</th>
-                  <th style={{ padding: '12px 16px', fontSize: '0.8125rem', color: 'var(--color-muted)' }}>Check-in</th>
-                  <th style={{ padding: '12px 16px', fontSize: '0.8125rem', color: 'var(--color-muted)' }}>Actions</th>
+                <tr>
+                  <th scope="col" className="data-table__head">Name</th>
+                  <th scope="col" className="data-table__head">Email</th>
+                  <th scope="col" className="data-table__head">Contact</th>
+                  <th scope="col" className="data-table__head">Email Status</th>
+                  <th scope="col" className="data-table__head">Check-in</th>
+                  <th scope="col" className="data-table__head">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {attendees.map((attendee) => (
-                  <tr key={attendee.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                    <td style={{ padding: '12px 16px', fontSize: '0.875rem', fontWeight: 600 }}>
-                      {attendee.full_name}
+                  <tr key={attendee.id}>
+                    <td className="data-table__cell">
+                      <strong>{attendee.full_name}</strong>
                       {attendee.organization && (
-                        <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-muted)' }}>
+                        <span className="text-muted-sm">
                           {attendee.organization}
                         </span>
                       )}
                     </td>
-                    <td style={{ padding: '12px 16px', fontSize: '0.875rem' }}>{attendee.email}</td>
-                    <td style={{ padding: '12px 16px', fontSize: '0.875rem' }}>{attendee.contact_number}</td>
-                    <td style={{ padding: '12px 16px', fontSize: '0.875rem' }}>
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          padding: '2px 8px',
-                          borderRadius: '999px',
-                          fontSize: '0.75rem',
-                          fontWeight: 600,
-                          backgroundColor:
-                            attendee.email_status === 'sent'
-                              ? '#dcfce7'
-                              : attendee.email_status === 'failed'
-                              ? '#fee2e2'
-                              : '#f1f5f9',
-                          color:
-                            attendee.email_status === 'sent'
-                              ? '#166534'
-                              : attendee.email_status === 'failed'
-                              ? '#991b1b'
-                              : '#475569',
-                        }}
-                      >
+                    <td className="data-table__cell">{attendee.email}</td>
+                    <td className="data-table__cell">{attendee.contact_number}</td>
+                    <td className="data-table__cell">
+                      <span className={`badge badge--${attendee.email_status}`}>
                         {attendee.email_status}
                       </span>
                     </td>
-                    <td style={{ padding: '12px 16px', fontSize: '0.875rem', color: 'var(--color-muted)' }}>
-                      {attendee.checked_in_at ? 'Checked in' : 'Not yet'}
+                    <td className="data-table__cell">
+                      <span className={`badge ${attendee.checked_in_at ? 'badge--checked-in' : 'badge--pending'}`}>
+                        {attendee.checked_in_at ? 'Checked in' : 'Not yet'}
+                      </span>
                     </td>
-                    <td style={{ padding: '12px 16px', fontSize: '0.875rem' }}>
+                    <td className="data-table__cell">
                       <button
                         type="button"
                         onClick={() => {
@@ -239,8 +179,7 @@ export default function EventAttendeesPage({ initialAttendees }: EventAttendeesP
                             setMessageState: setMessage,
                           });
                         }}
-                        className="hero__btn hero__btn--secondary"
-                        style={{ minHeight: '28px', padding: '0 10px', fontSize: '0.75rem' }}
+                        className="hero__btn hero__btn--secondary hero__btn--sm"
                       >
                         Resend Ticket
                       </button>
