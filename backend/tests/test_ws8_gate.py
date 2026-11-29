@@ -1,8 +1,11 @@
 import ast
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tomllib
+
+import pytest
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 PYPROJECT_PATH = BACKEND_DIR / "pyproject.toml"
@@ -91,6 +94,7 @@ def test_subprocess_pytest_m_critical_passes_without_unknown_mark_warning() -> N
     assert "6 passed" in res.stdout, f"Expected 6 passed tests, got output:\n{res.stdout}"
 
 
+@pytest.mark.skipif(shutil.which("powershell") is None, reason="powershell not available on system PATH")
 def test_verify_secrets_scanner_clean_run() -> None:
     repo_root = BACKEND_DIR.parent
     script = repo_root / "scripts" / "verify-secrets.ps1"

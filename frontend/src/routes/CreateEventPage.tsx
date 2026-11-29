@@ -88,7 +88,11 @@ export async function handleCreateEventSubmit({
   }
 }
 
-export default function CreateEventPage() {
+export interface CreateEventPageProps {
+  initialError?: string | null;
+}
+
+export default function CreateEventPage({ initialError }: CreateEventPageProps) {
   const { token } = useAuth();
   const navigate = useNavigate();
 
@@ -100,7 +104,8 @@ export default function CreateEventPage() {
   const [capacity, setCapacity] = useState<number | string>(50);
 
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError ?? null);
+  const errorDescribedBy = error ? 'create-event-error' : undefined;
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -127,157 +132,122 @@ export default function CreateEventPage() {
 
   return (
     <AppShell mainClassName="dashboard-main">
-      <div style={{ maxWidth: '600px', width: '100%', margin: '0 auto' }}>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: '24px' }}>
+      <div className="content-stack">
+        <h1 className="page-title">
           Create Seminar Event
         </h1>
 
         {error && (
-          <div
-            role="alert"
-            style={{
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#dc2626',
-              borderRadius: '8px',
-              padding: '12px 16px',
-              fontSize: '0.875rem',
-              marginBottom: '20px',
-            }}
-          >
+          <div id="create-event-error" role="alert" className="alert alert--error">
             {error}
           </div>
         )}
 
-        <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '6px' }}>
+        <form onSubmit={onSubmit} className="form-grid">
+          <div className="field">
+            <label htmlFor="title" className="field__label">
               Title
             </label>
             <input
+              id="title"
               type="text"
               name="title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              aria-describedby={errorDescribedBy}
               required
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: '6px',
-                border: '1px solid var(--color-border)',
-                fontSize: '1rem',
-              }}
+              className="field__input"
             />
           </div>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '6px' }}>
+          <div className="field">
+            <label htmlFor="description" className="field__label">
               Description (Optional)
             </label>
             <textarea
+              id="description"
               name="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              aria-describedby={errorDescribedBy}
               rows={3}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: '6px',
-                border: '1px solid var(--color-border)',
-                fontSize: '1rem',
-              }}
+              className="field__input"
             />
           </div>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '6px' }}>
+          <div className="field">
+            <label htmlFor="location" className="field__label">
               Location
             </label>
             <input
+              id="location"
               type="text"
               name="location"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
+              aria-describedby={errorDescribedBy}
               required
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: '6px',
-                border: '1px solid var(--color-border)',
-                fontSize: '1rem',
-              }}
+              className="field__input"
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '6px' }}>
+          <div className="form-grid--pair">
+            <div className="field">
+              <label htmlFor="starts_at" className="field__label">
                 Starts At
               </label>
               <input
+                id="starts_at"
                 type="datetime-local"
                 name="starts_at"
                 value={startsAt}
                 onChange={(e) => setStartsAt(e.target.value)}
+                aria-describedby={errorDescribedBy}
                 required
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--color-border)',
-                  fontSize: '1rem',
-                }}
+                className="field__input"
               />
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '6px' }}>
+            <div className="field">
+              <label htmlFor="ends_at" className="field__label">
                 Ends At
               </label>
               <input
+                id="ends_at"
                 type="datetime-local"
                 name="ends_at"
                 value={endsAt}
                 onChange={(e) => setEndsAt(e.target.value)}
+                aria-describedby={errorDescribedBy}
                 required
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--color-border)',
-                  fontSize: '1rem',
-                }}
+                className="field__input"
               />
             </div>
           </div>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '6px' }}>
+          <div className="field">
+            <label htmlFor="capacity" className="field__label">
               Capacity
             </label>
             <input
+              id="capacity"
               type="number"
               name="capacity"
               min={1}
               value={capacity}
               onChange={(e) => setCapacity(e.target.value)}
+              aria-describedby={errorDescribedBy}
               required
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: '6px',
-                border: '1px solid var(--color-border)',
-                fontSize: '1rem',
-              }}
+              className="field__input"
             />
           </div>
 
-          <div style={{ marginTop: '12px' }}>
+          <div className="field">
             <button
               type="submit"
               disabled={submitting}
-              className="hero__btn hero__btn--primary"
-              style={{ width: '100%' }}
+              aria-busy={submitting || undefined}
+              className="hero__btn hero__btn--primary hero__btn--block"
             >
               {submitting ? 'Creating...' : 'Create Event'}
             </button>

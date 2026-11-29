@@ -1,227 +1,242 @@
 # Seminar Registration System
 
-A lightweight, robust seminar registration and ticketing system built with a **FastAPI** backend and a **React + TypeScript + Vite** frontend.
+> **A high-integrity event ticketing and registration engine enforcing pessimistic concurrency locks, relational data integrity, IDOR-masked ownership, and atomic door check-in.**
+
+![Python](https://img.shields.io/badge/Python-3.14-blue?logo=python)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?logo=fastapi)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript)
+![MySQL](https://img.shields.io/badge/MySQL-8.0_InnoDB-4479A1?logo=mysql)
+![Alembic](https://img.shields.io/badge/Alembic-1.20-red)
+![Firebase](https://img.shields.io/badge/Firebase_Auth-Google_SSO-FFCA28?logo=firebase)
 
 ---
 
-## 1. Prerequisites
+## 1. Problem & Engineering Goals
 
-- **uv 0.12+** — creates the Python environment and installs pinned dependencies. On this Windows setup `py.exe` is blocked, so use `uv` instead of `python`/`py`.
-- **Python 3.14** — provisioned by `uv venv --python 3.14`.
-- **Node.js 24 / npm 11** — use `npm.cmd` on Windows; `npm.ps1` may be blocked by execution policy.
-- **MySQL Server 8.0+** — InnoDB and `utf8mb4`. Required from WS2 onward; WS1 unit tests need no live database.
+Standard event registration workflows and beginner CRUD backends typically suffer from race conditions during registration bursts, duplicate registrations polluting rosters, leaky authorization boundaries, and check-in collisions across multi-device door scanners. 
+
+This system was engineered around production backend constraints:
+
+- **Strict Zero-Overbooking Guarantees:** When an event is nearing capacity, simultaneous requests must not oversell. Registration is bounded by transactional pessimistic row locks (`SELECT ... FOR UPDATE`), serializing capacity checks inside database savepoints.
+- **Atomic Single-Transition Door Check-In:** High-speed door scanners run concurrently on multiple devices. Ticket check-in uses conditional atomic updates (`UPDATE ... WHERE checked_in_at IS NULL`) with rowcount inspection, preventing race conditions or duplicate check-in badges.
+- **Defensive IDOR Prevention by Masking:** To prevent enumeration of organizer resources, non-owned event queries return masked `404 Not Found` rather than `403 Forbidden`. Organizer identity is derived strictly from verified Firebase token claims (`uid`), never from request bodies.
+- **Fail-Safe Asynchronous Ticket Delivery:** Registrations succeed immediately even during external provider latency or outages. QR generation and Resend email delivery execute in decoupled background tasks without rolling back database transactions.
+- **Strict Separation of Concerns:** Attendees remain anonymous (no accounts, no passwords); organizers authenticate via Google OAuth. Attendees receive a tamper-resistant UUID4 bearer token with zero PII encoded into the QR payload.
 
 ---
 
-## 2. Backend Setup & Execution
+## 2. System Architecture
 
-All backend commands run from `backend/`.
+```text
+┌────────────────────────────────────────────────────────────────────────┐
+│                          Clients / Browsers                            │
+│  ┌──────────────────────────────┐    ┌──────────────────────────────┐  │
+│  │   Public Attendees (/e/:slug)│    │   Organizers (/events)       │  │
+│  └──────────────┬───────────────┘    └──────────────┬───────────────┘  │
+└─────────────────┼───────────────────────────────────┼──────────────────┘
+                  │ Anonymous POST / GET              │ Bearer ID Token (Google)
+                  ▼                                   ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│                        FastAPI Transport Layer                         │
+│  ┌──────────────────────────────┐    ┌──────────────────────────────┐  │
+│  │   Public Routers             │    │   Protected Routers          │  │
+│  │   (Pydantic normalization)   │    │   (get_current_organizer)    │  │
+│  └──────────────┬───────────────┘    └──────────────┬───────────────┘  │
+└─────────────────┼───────────────────────────────────┼──────────────────┘
+                  │                                   │ Token Verification
+                  │                                   ▼
+                  │                        ┌──────────────────────┐
+                  │                        │ Firebase Admin SDK   │
+                  │                        └──────────────────────┘
+                  ▼                                   │
+┌─────────────────────────────────────────────────────▼──────────────────┐
+│                             Service Layer                              │
+│       (Domain Rules, Transaction Boundaries, QR & Ticket Dispatch)     │
+│  ┌──────────────────────────────┐    ┌──────────────────────────────┐  │
+│  │   Registration Service       │    │   Check-In Service           │  │
+│  └──────────────┬───────────────┘    └──────────────┬───────────────┘  │
+└─────────────────┼───────────────────────────────────┼──────────────────┘
+                  │                                   │
+          ┌───────┴────────┐                          │ Conditional Atomic UPDATE
+          ▼                ▼                          ▼
+   ┌─────────────┐  ┌─────────────┐            ┌────────────────────────┐
+   │ Background  │  │ Repository  │───────────▶│   MySQL 8.0 (InnoDB)   │
+   │ QR & Resend │  │ (Row Locks) │            │ - FOR UPDATE locks     │
+   │ Email Task  │  └─────────────┘            │ - (event, email) UK    │
+   └─────────────┘                             │ - ON DELETE CASCADE    │
+                                               │ - CHECK (capacity > 0) │
+                                               └────────────────────────┘
+```
 
-### 2.1 Create the environment
+### Layer Responsibilities
+
+* **Transport & API Layer (`backend/app/api/`):** Request deserialization, schema sanitization (`RegistrationCreate` with `extra="forbid"` and mode="before" trimming), centralized JSON error envelopes (`{"code": "...", "message": "..."}`), and declarative dependency injection (`get_current_organizer`).
+* **Service Layer (`backend/app/services/`):** Pure domain logic, capacity floor verification (`D8`), duplicate email pre-checks, check-in validation, and post-commit background delivery dispatch (`ticket_delivery`). Routers never contain raw SQL.
+* **Persistence Layer (`backend/app/repositories/`, `backend/app/models/`):** Encapsulated SQLAlchemy 2.0 queries, row-level locks (`SELECT ... FOR UPDATE`), atomic `claim_check_in` single-transition updates, and declarative ORM models.
+* **External Gateways (`backend/app/gateways/`):** Email dispatch via Resend SDK with inline CID image embedding and graceful fallback to console logging when unconfigured (`email_status = "skipped"`).
+* **Frontend SPA (`frontend/src/`):** React 19 + TypeScript 5.9 + Vite shell with zero UI framework bloat, modular CSS, typed API wrappers, memory-only auth token storage, and dedicated attendee check-in scanner interface.
+
+---
+
+## 3. Key Architectural Decisions & Trade-Offs
+
+1. **Pessimistic Row-Level Locking (`FOR UPDATE`) over Optimistic Retries**
+   * **Decision:** Public registration checks event status and evaluates capacity limits inside an explicit transaction holding an exclusive row lock (`SELECT ... FOR UPDATE`), paired with an in-engine composite unique constraint `(event_id, email)`.
+   * **Why:** Optimistic concurrency (e.g., version columns) leads to high failure rates and retry storms when an event nears sold-out capacity. Pessimistic locking serializes the critical threshold without race conditions or overbooking.
+   * **Trade-off:** Holds an exclusive database row lock for a few milliseconds per registration; optimal for localized registration bursts up to thousands of attendees without introducing Redis or distributed lock managers.
+
+2. **Conditional Atomic State Transitions for Check-In (`WHERE checked_in_at IS NULL`)**
+   * **Decision:** Door check-in executes `UPDATE registrations SET checked_in_at = :now WHERE id = :id AND checked_in_at IS NULL` with `synchronize_session=False` and inspects the affected rowcount.
+   * **Why:** Eliminates read-then-write race conditions when multiple staff members scan the same attendee QR code simultaneously across separate door scanners. Guarantees exactly-once check-in transitions.
+   * **Trade-off:** Pre-commit attendee scalars must be loaded before committing to avoid SQLAlchemy post-commit lazy-load re-queries.
+
+3. **IDOR Mitigation via 404 Masking & Token-Derived Identity (over 403 Forbidden)**
+   * **Decision:** Organizer identity is strictly extracted from verified Firebase ID token claims (`uid`). Query filters enforce `WHERE organizer_id = :current_user_id`. Non-owned resources return masked `404 Not Found` rather than `403 Forbidden`.
+   * **Why:** Prevents malicious actors or competitor organizers from identifying valid event IDs or discovering whether an event belongs to another organizer.
+   * **Trade-off:** Slightly less verbose debugging during development, but provides complete immunity against horizontal privilege escalation and IDOR enumeration.
+
+4. **Decoupled Asynchronous Email Delivery with Graceful Degradation**
+   * **Decision:** Post-commit FastAPI `BackgroundTasks` handle QR generation and Resend email dispatch. Email failures or unconfigured credentials mark `email_status = "failed"` or `"skipped"` without rolling back the registration transaction.
+   * **Why:** External API latency, rate limits, or transient provider outages must never abort a confirmed registration or block attendee HTTP responses. MySQL remains the single source of truth; email is purely delivery.
+   * **Trade-off:** Delivery is asynchronous; the attendee receives an immediate `201 Created` receipt with `email_status = "pending"`, and organizers have a dedicated one-click resend endpoint.
+
+5. **Pure Python DB Driver (`PyMySQL`) over C-Extensions (`mysqlclient`)**
+   * **Decision:** Standardized on `mysql+pymysql` driver under SQLAlchemy 2.0.
+   * **Why:** Guarantees reliable cross-platform builds and deterministic CI/CD environments across modern Python versions (3.14) without requiring local C compilers or native MySQL client headers.
+
+---
+
+## 4. Quickstart (Local Development)
+
+### 4.1 Prerequisites
+- **uv 0.12+** (Python package & environment manager)
+- **Node.js 24+ & npm 11+**
+- **MySQL Server 8.0+** running locally with InnoDB and `utf8mb4`
+
+### 4.2 Start Backend in 3 Commands
 
 ```powershell
 cd backend
+
+# 1. Create virtualenv and install pinned dependencies
 uv venv --python 3.14 .venv
 uv pip install -r requirements-dev.txt --python .venv
-```
 
-### 2.2 Configure environment
-
-```powershell
+# 2. Configure environment and apply database migrations
 Copy-Item .env.example .env
-```
-
-Review the values in `.env`. The placeholders are enough for WS1 tests and the health endpoint.
-
-### 2.3 Prepare MySQL (WS2+)
-
-Create both databases in MySQL Workbench:
-
-```sql
-CREATE DATABASE seminar_registration CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE seminar_registration_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
-
-Apply the initial revision and confirm the migration head:
-
-```powershell
 .venv\Scripts\python -m alembic upgrade head
-.venv\Scripts\python -m alembic heads
-```
 
-### 2.4 Run tests
-
-```powershell
-.venv\Scripts\python -m pytest
-```
-
-### 2.5 Start the development server
-
-```powershell
+# 3. Start development server
 .venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
 ```
+> **Backend Health:** [http://localhost:8000/health](http://localhost:8000/health) | **OpenAPI Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
 
-Verify health at [http://localhost:8000/health](http://localhost:8000/health) (returns `{"status":"ok"}`). Interactive API docs are at [http://localhost:8000/docs](http://localhost:8000/docs).
-
----
-
-## 3. Frontend Setup & Execution
-
-All frontend commands run from `frontend/` using `npm.cmd` on Windows.
-
-### 3.1 Install dependencies
+### 4.3 Start Frontend in 3 Commands
 
 ```powershell
 cd frontend
+
+# 1. Install dependencies
 npm.cmd install
-```
 
-### 3.2 Configure environment
-
-```powershell
+# 2. Configure environment
 Copy-Item .env.example .env
-```
 
-`VITE_API_BASE_URL` defaults to `http://localhost:8000`.
-
-### 3.3 Run tests, lint, and build
-
-```powershell
-npm.cmd run test
-npm.cmd run lint
-npm.cmd run build
-```
-
-### 3.4 Start the development server
-
-```powershell
+# 3. Start development server
 npm.cmd run dev
 ```
-
-The frontend is available at [http://localhost:5173](http://localhost:5173). Routes:
-
-| Route | Purpose |
-|---|---|
-| `/` | Landing page with Create Event / View Events CTAs |
-| `/login` | Organizer Google sign-in and return-path redirection |
-| `/events/new` | Protected event creation form |
-| `/events` | Protected organizer dashboard and event listing |
-| `/events/:eventId/attendees` | Protected attendee roster and ticket resend |
-| `/events/:eventId/check-in` | Protected attendee check-in and token entry |
-| `/e/:slug` | Public event details and attendee registration |
-| `*` | Not Found |
+> **Frontend App:** [http://localhost:5173](http://localhost:5173)
 
 ---
 
-## 4. Firebase Setup (WS3)
+## 5. Running Tests & Quality Verification
 
-Firebase supplies organizer identity only; organizer records remain in MySQL.
-
-1. In the [Firebase console](https://console.firebase.google.com/), create a project and enable **Authentication → Sign-in method → Google**. Keep `localhost` in Authorized domains.
-2. Register a Web app (`</>`) and copy its config into `frontend/.env` as `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID` (plus optional storage/messaging IDs).
-3. In **Project settings → Service accounts**, generate a private key. Save it outside git, or under `backend/credentials/`, and point `FIREBASE_SERVICE_ACCOUNT_JSON` in `backend/.env` to that file path (or paste the raw JSON on one line).
-4. Set `ORGANIZER_ALLOWLIST` to the verified Google emails allowed to sign in.
-
-> Keep the service-account JSON out of git. If you place it under `backend/credentials/`, add that folder to `.gitignore`.
-
----
-
-## 5. Environment Variables Reference
-
-### Backend (`backend/.env`)
-
-| Variable | Required | Description | Example / Default | Consuming Workstream |
-|---|---|---|---|---|
-| `DATABASE_URL` | Yes | SQLAlchemy connection string for MySQL 8 + PyMySQL | `mysql+pymysql://app_user:change_me@127.0.0.1:3306/seminar_registration?charset=utf8mb4` | WS1, WS2, WS8 |
-| `TEST_DATABASE_URL` | Yes | Dedicated test connection; database name must be exactly `seminar_registration_test` | `mysql+pymysql://app_user:change_me@127.0.0.1:3306/seminar_registration_test?charset=utf8mb4` | WS1, WS2 |
-| `CORS_ORIGINS` | Yes | Comma-separated `http(s)://host[:port]` origins; wildcard `*` is forbidden | `http://127.0.0.1:5173,http://localhost:5173` | WS1 |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` | WS3 | Service-account JSON path or raw JSON string for Firebase Admin | `credentials/firebase-service-account.json` | WS3 |
-| `ORGANIZER_ALLOWLIST` | WS3 | Comma-separated verified organizer emails | `organizer@example.com` | WS3 |
-| `UPLOAD_DIR` | WS6 | Local directory for generated QR images | `uploads/qrcodes` | WS6 |
-| `RESEND_API_KEY` | WS6 | Resend API key | `re_placeholder_api_key` | WS6 |
-| `RESEND_FROM` | WS6 | From address for ticket emails | `tickets@example.com` | WS6 |
-| `APP_BASE_URL` | WS6 | Public base URL for ticket and event links | `http://127.0.0.1:5173` | WS6 |
-
-### Frontend (`frontend/.env`)
-
-| Variable | Required | Description | Example / Default | Consuming Workstream |
-|---|---|---|---|---|
-| `VITE_API_BASE_URL` | Yes | Base URL of the backend API | `http://localhost:8000` | WS1 |
-| `VITE_FIREBASE_API_KEY` | WS3 | Firebase Web app API key (public config) | `placeholder-api-key` | WS3 |
-| `VITE_FIREBASE_AUTH_DOMAIN` | WS3 | Firebase auth domain | `seminar-registration-dev.firebaseapp.com` | WS3 |
-| `VITE_FIREBASE_PROJECT_ID` | WS3 | Firebase project ID | `seminar-registration-dev` | WS3 |
-| `VITE_FIREBASE_APP_ID` | WS3 | Firebase Web app ID | `1:000000000000:web:0000000000000000` | WS3 |
-
----
-
-## 6. Specification & Documentation
-
-### Governance
-
-- [Constitution](specs/constitution.md) — architectural axioms, security standards, and non-negotiables.
-- [Tech Stack](specs/tech-stack.md) — ratified versions, layer boundaries, and tooling.
-- [Roadmap](specs/roadmap.md) — milestones and workstreams.
-- [Mission](specs/mission.md) — product scope and personas.
-- [Living Record](specs/context.md) — implemented features, verification evidence, and handoffs.
-
-### Feature suites
-
-| Suite | Specification | Plan | Implementation | Task | Validation |
-|---|---|---|---|---|---|
-| [WS1 Foundation](specs/feature/2026-11-26-ws1-foundation/) | [spec](specs/feature/2026-11-26-ws1-foundation/specification.md) | [plan](specs/feature/2026-11-26-ws1-foundation/plan.md) | [impl](specs/feature/2026-11-26-ws1-foundation/implementation.md) | [task](specs/feature/2026-11-26-ws1-foundation/task.md) | [validate](specs/feature/2026-11-26-ws1-foundation/validation.md) |
-| [Landing Page UI](specs/feature/2026-11-26-landing-page-ui/) | [spec](specs/feature/2026-11-26-landing-page-ui/specification.md) | [plan](specs/feature/2026-11-26-landing-page-ui/plan.md) | [impl](specs/feature/2026-11-26-landing-page-ui/implementation.md) | [task](specs/feature/2026-11-26-landing-page-ui/task.md) | [validate](specs/feature/2026-11-26-landing-page-ui/validation.md) |
-| [WS2 Data Layer](specs/feature/2026-11-27-ws2-data-layer/) | [spec](specs/feature/2026-11-27-ws2-data-layer/specification.md) | [plan](specs/feature/2026-11-27-ws2-data-layer/plan.md) | [impl](specs/feature/2026-11-27-ws2-data-layer/implementation.md) | [task](specs/feature/2026-11-27-ws2-data-layer/task.md) | [validate](specs/feature/2026-11-27-ws2-data-layer/validation.md) |
-| [WS3 Auth](specs/feature/2026-11-27-ws3-auth/) | [spec](specs/feature/2026-11-27-ws3-auth/specification.md) | [plan](specs/feature/2026-11-27-ws3-auth/plan.md) | [impl](specs/feature/2026-11-27-ws3-auth/implementation.md) | [task](specs/feature/2026-11-27-ws3-auth/task.md) | [validate](specs/feature/2026-11-27-ws3-auth/validation.md) |
-| [App Shell & Dashboard](specs/feature/2026-11-27-app-shell-dashboard/) | [spec](specs/feature/2026-11-27-app-shell-dashboard/specification.md) | [plan](specs/feature/2026-11-27-app-shell-dashboard/plan.md) | [impl](specs/feature/2026-11-27-app-shell-dashboard/implementation.md) | [task](specs/feature/2026-11-27-app-shell-dashboard/task.md) | [validate](specs/feature/2026-11-27-app-shell-dashboard/validation.md) |
-| [WS4 Organizer Events](specs/feature/2026-11-27-ws4-organizer-events/) | [spec](specs/feature/2026-11-27-ws4-organizer-events/specification.md) | [plan](specs/feature/2026-11-27-ws4-organizer-events/plan.md) | [impl](specs/feature/2026-11-27-ws4-organizer-events/implementation.md) | [task](specs/feature/2026-11-27-ws4-organizer-events/task.md) | [validate](specs/feature/2026-11-27-ws4-organizer-events/validation.md) |
-| [WS5 Public Registration](specs/feature/2026-11-27-ws5-public-registration/) | [spec](specs/feature/2026-11-27-ws5-public-registration/specification.md) | [plan](specs/feature/2026-11-27-ws5-public-registration/plan.md) | [impl](specs/feature/2026-11-27-ws5-public-registration/implementation.md) | [task](specs/feature/2026-11-27-ws5-public-registration/task.md) | [validate](specs/feature/2026-11-27-ws5-public-registration/validation.md) |
-| [WS6 QR & Email](specs/feature/2026-11-27-ws6-qr-email/) | [spec](specs/feature/2026-11-27-ws6-qr-email/specification.md) | [plan](specs/feature/2026-11-27-ws6-qr-email/plan.md) | [impl](specs/feature/2026-11-27-ws6-qr-email/implementation.md) | [task](specs/feature/2026-11-27-ws6-qr-email/task.md) | [validate](specs/feature/2026-11-27-ws6-qr-email/validation.md) |
-| [WS7 Check-in](specs/feature/2026-11-28-ws7-check-in/) | [spec](specs/feature/2026-11-28-ws7-check-in/specification.md) | [plan](specs/feature/2026-11-28-ws7-check-in/plan.md) | [impl](specs/feature/2026-11-28-ws7-check-in/implementation.md) | [task](specs/feature/2026-11-28-ws7-check-in/task.md) | [validate](specs/feature/2026-11-28-ws7-check-in/validation.md) |
-| [WS8 Quality Verification](specs/feature/2026-11-28-ws8-quality-verification/) | [spec](specs/feature/2026-11-28-ws8-quality-verification/specification.md) | [plan](specs/feature/2026-11-28-ws8-quality-verification/plan.md) | [impl](specs/feature/2026-11-28-ws8-quality-verification/implementation.md) | [task](specs/feature/2026-11-28-ws8-quality-verification/task.md) | [validate](specs/feature/2026-11-28-ws8-quality-verification/validation.md) |
-
----
-
-## 7. Final Verification (WS8 / M1 Release Gate)
-
-To execute the complete Milestone 1 quality gate:
-
-### 7.1 Backend Invariant & Fresh Migration Gates
-
-Run from `backend/`:
+This repository enforces strict automated quality gates (Milestone 1 Release Gate) validating business invariants, schema integrity, and security hygiene:
 
 ```powershell
+# 1. Run critical invariant gate (concurrency locks, duplicate registrations, atomic check-in, IDOR masking)
 cd backend
-
-# 1. Run the critical invariant gate (capacity, duplicate registration, atomic check-in, owner masking)
 .venv\Scripts\python -m pytest -m critical
 
-# 2. Run the full backend test suite
+# 2. Run full backend test suite
 .venv\Scripts\python -m pytest
 
-# 3. Confirm single Alembic head revision is 001
-.venv\Scripts\python -m alembic heads
-
-# 4. Run the fresh MySQL migration and constraint gate (requires TEST_DATABASE_URL)
-$env:TEST_DATABASE_URL = "mysql+pymysql://root:Beros_Oreo!23@127.0.0.1:3306/seminar_registration_test?charset=utf8mb4"
+# 3. Verify fresh MySQL migration and schema constraint gate
+$env:TEST_DATABASE_URL = "mysql+pymysql://app_user:change_me@127.0.0.1:3306/seminar_registration_test?charset=utf8mb4"
 .venv\Scripts\python -m pytest tests/test_fresh_migration.py
-```
 
-### 7.2 Repository Secret Scanner & Frontend Quality Gates
-
-Run from repository root:
-
-```powershell
-# 1. Secret hygiene scanner (scans tracked and untracked non-ignored files)
+# 4. Run automated secret hygiene scanner (from repository root)
+cd ..
 powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1
 
-# 2. Frontend Vitest suite
+# 5. Run frontend test suite, linter, and production build
 npm.cmd --prefix frontend run test
-
-# 3. Frontend ESLint
 npm.cmd --prefix frontend run lint
-
-# 4. Frontend TypeScript & Vite production build
 npm.cmd --prefix frontend run build
 ```
 
 Full consolidated verification evidence is recorded in [specs/verification/ws8-evidence.md](specs/verification/ws8-evidence.md).
+
+---
+
+## 6. Project Structure
+
+```text
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   │   ├── dependencies/    # Firebase Auth token verification & organizer upsert
+│   │   │   └── routes/          # Versioned REST endpoints (public, events, check-in)
+│   │   ├── core/                # Pydantic settings, error envelope, security validators
+│   │   ├── db/                  # SQLAlchemy engine, session factory, Base model
+│   │   ├── gateways/            # External Resend email integration
+│   │   ├── models/              # Declarative SQLAlchemy ORM models & table constraints
+│   │   ├── repositories/        # SQL queries, row-locking (FOR UPDATE), and atomic claims
+│   │   ├── schemas/             # Strict Pydantic contracts & input normalization
+│   │   └── services/            # Pure domain logic & background task dispatchers
+│   ├── migrations/              # Alembic version-controlled database migrations
+│   ├── tests/                   # Pytest suites (unit, API, concurrency, invariant gates)
+│   ├── requirements.txt         # Pinned runtime dependencies
+│   └── requirements-dev.txt     # Pinned test & development tooling
+├── frontend/
+│   ├── src/
+│   │   ├── api/                 # Typed fetch wrappers & error mapping
+│   │   ├── components/          # Reusable UI components (AppShell, Modal, Cards)
+│   │   ├── context/             # React AuthContext (memory-only token storage)
+│   │   ├── pages/               # Dashboard, Event Creation, Public Registration, Check-in
+│   │   └── routes/              # Client-side router registry & ProtectedRoute guards
+│   ├── package.json             # Pinned frontend dependencies
+│   └── vite.config.ts           # Vite bundler configuration & dev proxy
+├── scripts/
+│   └── verify-secrets.ps1       # Automated secret scanner (blocking leaked credentials)
+└── specs/                       # Architectural governance & feature specification triad
+    ├── constitution.md          # Non-negotiable architectural axioms & security standards
+    ├── tech-stack.md            # Ratified technology matrix & forbidden patterns
+    ├── roadmap.md               # Milestone delivery plan
+    ├── context.md               # Living record of implemented features & invariants
+    └── feature/                 # Workstream specifications, plans, and validation suites
+```
+
+---
+
+## 7. Known Limitations & Engineering Roadmap
+
+Documenting intentional technical boundaries and production evolution:
+
+* [ ] **Distributed Rate Limiting:** Add sliding-window Redis rate limiting on `/api/public/events/{slug}/registrations` to mitigate denial-of-inventory registration floods.
+* [ ] **Cloud Object Storage:** Transition QR code persistence from local disk (`uploads/qrcodes/`) to S3 / Google Cloud Storage with presigned URLs before horizontal multi-instance container deployment.
+* [ ] **In-Browser Camera Scanning:** Support live camera video stream decoding (Barcode Detection API / ZXing) on the check-in dashboard (currently supports physical USB/Bluetooth handheld barcode scanners and keyboard entry).
+* [ ] **Timezone Localization:** Transition from local naive `DATETIME` storage to explicit UTC timestamps with client IANA timezone rendering.
+* [ ] **Real-Time Check-In WebSockets:** Stream live door attendance metrics to the organizer dashboard via Server-Sent Events (SSE) or WebSockets.
+
+---
+
+## 8. Governance & Specification Triad
+
+This project follows strict engineering governance. Architectural changes, schema migrations, and invariant tests are bound to the specification suites:
+
+- **[Constitution](specs/constitution.md):** Non-negotiable architectural axioms, security standards, and definition of done.
+- **[Tech Stack Matrix](specs/tech-stack.md):** Ratified versions, layer boundaries, and rejected alternatives.
+- **[Living Record / Context](specs/context.md):** Full implementation inventory and verification log.
+- **[Feature Specification Suites](specs/feature/):** Five-file spec suites (`specification.md`, `plan.md`, `implementation.md`, `task.md`, `validation.md`) covering every workstream from Foundation (WS1) through Quality Gates (WS8).

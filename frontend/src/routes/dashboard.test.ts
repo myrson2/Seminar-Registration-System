@@ -7,6 +7,8 @@ import * as path from 'node:path';
 import DashboardPage, {
   fetchOrganizerEvents,
   loadDashboardEvents,
+  isStatusTogglePending,
+  toggleEventStatusAction,
   type OrganizerEvent,
 } from './DashboardPage';
 import { AuthContext, type AuthContextValue } from '../context/AuthContext';
@@ -217,5 +219,66 @@ describe('DashboardPage populated state and S5 owner-scoped API (FR-5, FR-6, US-
 
     expect(result.events).toEqual([]);
     expect(result.error).toBeTruthy();
+  });
+
+  it('isolates pending status toggle per event ID, adds share-link title, and clears pending state in finally (FR-7, US-5)', async () => {
+    expect(isStatusTogglePending(1, 1)).toBe(true);
+    expect(isStatusTogglePending(2, 1)).toBe(false);
+    expect(isStatusTogglePending(null, 1)).toBe(false);
+
+    const ownerEvents = TWO_OWNER_FIXTURE.filter((r) => r.ownerEmail === 'organizer@example.com').map(
+      (r) => r.event
+    );
+
+    const html = renderToString(
+      React.createElement(
+        AuthContext.Provider,
+        { value: createAuthValue() },
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/events'] },
+          React.createElement(DashboardPage, {
+            initialEvents: ownerEvents,
+            initialPendingEventId: 1,
+          })
+        )
+      )
+    );
+
+    expect(html).toContain('title="Open public registration page (/e/k7f2q9ab)"');
+    expect(html).toContain('>Share link (/e/k7f2q9ab)<');
+    expect(html.match(/aria-busy="true"/g)).toHaveLength(1);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*aria-busy="true"[^>]*>Close Event<\/button>/);
+    expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>Open Event<\/button>/);
+
+    let resolveToggle!: (val: unknown) => void;
+    globalThis.fetch = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveToggle = resolve;
+        })
+    );
+
+    const pendingCalls: Array<number | null> = [];
+    const setEvents = vi.fn();
+    const setError = vi.fn();
+    const task = toggleEventStatusAction(
+      'organizer-token-1',
+      1,
+      'open',
+      setEvents,
+      setError,
+      (id) => pendingCalls.push(id)
+    );
+
+    expect(pendingCalls).toEqual([1]);
+
+    resolveToggle({
+      ok: true,
+      status: 200,
+      json: async () => ({ ...ownerEvents[0], status: 'closed' }),
+    });
+    await task;
+    expect(pendingCalls).toEqual([1, null]);
   });
 });

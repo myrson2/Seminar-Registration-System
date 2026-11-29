@@ -31,12 +31,47 @@ describe('CreateEventPage (FR-8)', () => {
     );
 
     expect(html).toContain('Create Seminar Event');
+    expect(html).toContain('for="title"');
+    expect(html).toContain('id="title"');
     expect(html).toContain('name="title"');
+    expect(html).toContain('for="description"');
+    expect(html).toContain('id="description"');
+    expect(html).toContain('name="description"');
+    expect(html).toContain('for="location"');
+    expect(html).toContain('id="location"');
     expect(html).toContain('name="location"');
+    expect(html).toContain('for="starts_at"');
+    expect(html).toContain('id="starts_at"');
     expect(html).toContain('name="starts_at"');
+    expect(html).toContain('for="ends_at"');
+    expect(html).toContain('id="ends_at"');
     expect(html).toContain('name="ends_at"');
+    expect(html).toContain('for="capacity"');
+    expect(html).toContain('id="capacity"');
     expect(html).toContain('name="capacity"');
     expect(html).toContain('Create Event');
+    expect(html).not.toContain('aria-describedby="create-event-error"');
+  });
+
+  it('links all 6 form controls to #create-event-error via aria-describedby when error renders (FR-9, US-6)', () => {
+    const html = renderToString(
+      React.createElement(
+        AuthContext.Provider,
+        { value: createAuthValue() },
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/events/new'] },
+          React.createElement(CreateEventPage, {
+            initialError: 'End time must be after start time.',
+          })
+        )
+      )
+    );
+
+    expect(html).toContain('id="create-event-error"');
+    expect(html).toContain('role="alert"');
+    expect(html.match(/aria-describedby="create-event-error"/g)).toHaveLength(6);
+    expect(html).not.toContain('style="');
   });
 
   it('handleCreateEventSubmit validates inputs and calls createEvent seam', async () => {

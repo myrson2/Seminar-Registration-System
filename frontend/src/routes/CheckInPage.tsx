@@ -87,6 +87,11 @@ export interface HandleCheckInActionOptions {
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
+export function humanizeCheckInResult(result: string): string {
+  return result === 'already_checked_in' ? 'Already checked in' : 'Checked in';
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
 export async function handleCheckInAction({
   token,
   eventId,
@@ -96,6 +101,7 @@ export async function handleCheckInAction({
   setErrorState,
   clearInputState,
 }: HandleCheckInActionOptions): Promise<void> {
+  setResultState(null);
   setErrorState(null);
 
   if (!token) {
@@ -140,9 +146,14 @@ function formatCheckInTime(raw: string): string {
 interface CheckInPageProps {
   initialEvent?: EventDetail;
   initialResult?: CheckInResult;
+  initialError?: string | null;
 }
 
-export default function CheckInPage({ initialEvent, initialResult }: CheckInPageProps) {
+export default function CheckInPage({
+  initialEvent,
+  initialResult,
+  initialError,
+}: CheckInPageProps) {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
   const { eventId } = useParams<{ eventId: string }>();
@@ -154,7 +165,7 @@ export default function CheckInPage({ initialEvent, initialResult }: CheckInPage
 
   const [tokenInput, setTokenInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [checkInError, setCheckInError] = useState<string | null>(null);
+  const [checkInError, setCheckInError] = useState<string | null>(initialError ?? null);
   const [checkInResult, setCheckInResult] = useState<CheckInResult | null>(initialResult ?? null);
 
   useEffect(() => {
@@ -205,65 +216,35 @@ export default function CheckInPage({ initialEvent, initialResult }: CheckInPage
 
   return (
     <AppShell mainClassName="dashboard-main">
-      <div style={{ maxWidth: '640px', width: '100%', margin: '0 auto' }}>
-        <div style={{ marginBottom: '24px' }}>
+      <div className="content-stack">
+        <div>
           <Link
             to="/events"
-            style={{
-              fontSize: '0.875rem',
-              color: 'var(--color-muted)',
-              textDecoration: 'none',
-              display: 'inline-block',
-              marginBottom: '12px',
-            }}
+            className="back-link"
           >
             ← Back to Events
           </Link>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0 }}>
+          <h1 className="page-title">
             {event ? `Check-in: ${event.title}` : 'Attendee Check-in'}
           </h1>
         </div>
 
         {pageError && (
-          <div
-            role="alert"
-            style={{
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#dc2626',
-              borderRadius: '8px',
-              padding: '12px 16px',
-              fontSize: '0.875rem',
-              marginBottom: '16px',
-            }}
-          >
+          <div role="alert" className="alert alert--error">
             {pageError}
           </div>
         )}
 
         {loading ? (
-          <p style={{ color: 'var(--color-muted)' }}>Loading event details...</p>
+          <p className="state-line">Loading event details...</p>
         ) : pageError === 'Event not found' ? null : (
           <div>
-            <div
-              style={{
-                backgroundColor: 'var(--color-surface)',
-                border: '1px solid var(--color-border)',
-                borderRadius: '12px',
-                padding: '24px',
-                marginBottom: '24px',
-              }}
-            >
-              <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div>
+            <div className="surface">
+              <form onSubmit={handleSubmit} className="form-grid">
+                <div className="field">
                   <label
                     htmlFor="qr-token-input"
-                    style={{
-                      display: 'block',
-                      fontSize: '0.875rem',
-                      fontWeight: 600,
-                      marginBottom: '6px',
-                    }}
+                    className="field__label"
                   >
                     Ticket Token (Scan or Type)
                   </label>
@@ -273,27 +254,17 @@ export default function CheckInPage({ initialEvent, initialResult }: CheckInPage
                     value={tokenInput}
                     onChange={(e) => setTokenInput(e.target.value)}
                     placeholder="Enter ticket UUID token..."
-                    autoFocus
                     autoComplete="off"
-                    style={{
-                      width: '100%',
-                      padding: '10px 14px',
-                      borderRadius: '8px',
-                      border: '1px solid var(--color-border)',
-                      fontSize: '0.9375rem',
-                    }}
+                    aria-describedby={checkInError ? 'checkin-error' : undefined}
+                    className="field__input"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="hero__btn hero__btn--primary"
-                  style={{
-                    width: '100%',
-                    cursor: submitting ? 'not-allowed' : 'pointer',
-                    opacity: submitting ? 0.7 : 1,
-                  }}
+                  aria-busy={submitting || undefined}
+                  className="hero__btn hero__btn--primary hero__btn--block"
                 >
                   {submitting ? 'Verifying...' : 'Check In Attendee'}
                 </button>
@@ -301,64 +272,41 @@ export default function CheckInPage({ initialEvent, initialResult }: CheckInPage
             </div>
 
             {checkInError && (
-              <div
-                role="alert"
-                style={{
-                  backgroundColor: '#fef2f2',
-                  border: '1px solid #fecaca',
-                  color: '#dc2626',
-                  borderRadius: '8px',
-                  padding: '12px 16px',
-                  fontSize: '0.875rem',
-                  marginBottom: '16px',
-                }}
-              >
+              <div id="checkin-error" role="alert" className="alert alert--error">
                 {checkInError}
               </div>
             )}
 
             {checkInResult && (
               <div
-                style={{
-                  backgroundColor: 'var(--color-surface)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: '12px',
-                  padding: '24px',
-                  boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-                }}
+                role="status"
+                aria-live="polite"
+                className="surface result-card"
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-                  <h3 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 700 }}>
+                <div className="action-row">
+                  <h3 className="section-title">
                     {checkInResult.result === 'checked_in' ? 'Check-in Confirmed' : 'Already Checked In'}
                   </h3>
                   <span
-                    style={{
-                      display: 'inline-block',
-                      padding: '4px 12px',
-                      borderRadius: '999px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      backgroundColor:
-                        checkInResult.result === 'checked_in' ? '#dcfce7' : '#fef3c7',
-                      color:
-                        checkInResult.result === 'checked_in' ? '#166534' : '#92400e',
-                    }}
+                    className={`badge ${
+                      checkInResult.result === 'checked_in' ? 'badge--checked-in' : 'badge--already-checked-in'
+                    }`}
                   >
-                    {checkInResult.result === 'checked_in' ? 'checked_in' : 'already_checked_in'}
+                    {humanizeCheckInResult(checkInResult.result)}
                   </span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '8px', fontSize: '0.875rem' }}>
-                  <p style={{ margin: 0 }}>
-                    <strong style={{ color: 'var(--color-muted)' }}>Attendee: </strong>
-                    <span style={{ fontWeight: 600 }}>{checkInResult.attendee.full_name}</span>
+                <div className="detail-stack">
+                  <p className="detail-row">
+                    <strong>Attendee: </strong>
+                    <span>{checkInResult.attendee.full_name}</span>
                   </p>
-                  <p style={{ margin: 0 }}>
-                    <strong style={{ color: 'var(--color-muted)' }}>Email: </strong>
+                  <p className="detail-row">
+                    <strong>Email: </strong>
                     <span>{checkInResult.attendee.email}</span>
                   </p>
-                  <p style={{ margin: 0 }}>
-                    <strong style={{ color: 'var(--color-muted)' }}>Checked In At: </strong>
+                  <p className="detail-row">
+                    <strong>Checked In At: </strong>
                     <span>{formatCheckInTime(checkInResult.checked_in_at)}</span>
                   </p>
                 </div>

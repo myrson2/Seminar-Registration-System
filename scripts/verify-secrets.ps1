@@ -55,14 +55,29 @@ try {
             continue
         }
 
-        # Skip binary files by reading first 8000 bytes
-        $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $file))
-        if ($bytes -contains 0) {
+        # Skip binary files by reading up to the first 8000 bytes
+        $resolvedPath = (Resolve-Path -LiteralPath $file).Path
+        $stream = [System.IO.File]::OpenRead($resolvedPath)
+        $isBinary = $false
+        try {
+            $buffer = New-Object byte[] 8000
+            $readCount = $stream.Read($buffer, 0, 8000)
+            for ($i = 0; $i -lt $readCount; $i++) {
+                if ($buffer[$i] -eq 0) {
+                    $isBinary = $true
+                    break
+                }
+            }
+        } finally {
+            $stream.Dispose()
+        }
+
+        if ($isBinary) {
             continue
         }
 
         $scannedCount++
-        $lines = [System.IO.File]::ReadAllLines((Resolve-Path -LiteralPath $file))
+        $lines = [System.IO.File]::ReadAllLines($resolvedPath)
         $lineNum = 0
 
         foreach ($line in $lines) {
