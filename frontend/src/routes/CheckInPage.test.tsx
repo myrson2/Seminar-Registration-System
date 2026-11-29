@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import CheckInPage, {
   loadCheckInEvent,
   handleCheckInAction,
+  humanizeCheckInResult,
   CHECK_IN_ERROR_MESSAGES,
 } from './CheckInPage';
 import { AuthContext, type AuthContextValue } from '../context/AuthContext';
@@ -75,12 +76,15 @@ describe('CheckInPage rendering and seams (FR-7)', () => {
     expect(html).toContain('Ticket Token (Scan or Type)');
     expect(html).toContain('Check In Attendee');
     expect(html).toContain('Check-in Confirmed');
+    expect(html).toContain('Checked in');
     expect(html).toContain('role="status"');
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain('badge--checked-in');
     expect(html).toContain('Jane Doe');
     expect(html).toContain('jane@example.com');
     expect(html).toContain('2026-11-28 10:20');
+    expect(html).not.toMatch(/\bautofocus\b/i);
+    expect(html).not.toContain('aria-describedby="checkin-error"');
     expect(html).not.toContain('3f2b8c1e');
     expect(html).not.toContain('qr_token');
     expect(html).toContain('href="/events"');
@@ -115,8 +119,42 @@ describe('CheckInPage rendering and seams (FR-7)', () => {
     );
 
     expect(html).toContain('Already Checked In');
-    expect(html).toContain('already_checked_in');
+    expect(html).toContain('Already checked in');
     expect(html).toContain('badge--already-checked-in');
+  });
+
+  it('humanizeCheckInResult maps enum values to accessible badge labels (FR-5)', () => {
+    expect(humanizeCheckInResult('checked_in')).toBe('Checked in');
+    expect(humanizeCheckInResult('already_checked_in')).toBe('Already checked in');
+  });
+
+  it('links #qr-token-input to #checkin-error via aria-describedby when checkInError renders (FR-9)', () => {
+    const html = renderToString(
+      React.createElement(
+        AuthContext.Provider,
+        { value: createAuthValue() },
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/events/12/check-in'] },
+          React.createElement(
+            Routes,
+            null,
+            React.createElement(Route, {
+              path: '/events/:eventId/check-in',
+              element: React.createElement(CheckInPage, {
+                initialEvent: mockEvent,
+                initialError: 'Invalid QR token',
+              }),
+            })
+          )
+        )
+      )
+    );
+
+    expect(html).toContain('id="checkin-error"');
+    expect(html).toContain('aria-describedby="checkin-error"');
+    expect(html).toContain('Invalid QR token');
+    expect(html).not.toContain('style="');
   });
 
   describe('loadCheckInEvent seam', () => {
@@ -189,7 +227,42 @@ describe('CheckInPage rendering and seams (FR-7)', () => {
   });
 
   describe('handleCheckInAction seam', () => {
-    it('sets error when token is missing', async () => {
+    it('clears prior result synchronously before validation or in-flight API work (FR-5, US-4)', async () => {
+      const order: string[] = [];
+      let resolveApi!: (val: CheckInResult) => void;
+      const checkInFn = vi.fn().mockImplementation(() => {
+        order.push('checkInFn');
+        return new Promise<CheckInResult>((resolve) => {
+          resolveApi = resolve;
+        });
+      });
+      const setResultState = vi.fn().mockImplementation((val: CheckInResult | null) => {
+        order.push(val === null ? 'clearResult' : 'setResult');
+      });
+      const setErrorState = vi.fn().mockImplementation((val: string | null) => {
+        order.push(val === null ? 'clearError' : `error:${val}`);
+      });
+
+      const pending = handleCheckInAction({
+        token: 'token-xyz',
+        eventId: 12,
+        qrToken: '3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b',
+        checkInFn,
+        setResultState,
+        setErrorState,
+      });
+
+      // Immediately while request is still in flight, prior result was cleared FIRST
+      expect(setResultState).toHaveBeenCalledTimes(1);
+      expect(setResultState).toHaveBeenNthCalledWith(1, null);
+      expect(order[0]).toBe('clearResult');
+
+      resolveApi(mockSuccessResult);
+      await pending;
+      expect(order).toEqual(['clearResult', 'clearError', 'checkInFn', 'setResult']);
+    });
+
+    it('sets error and clears stale result when token is missing', async () => {
       const setResultState = vi.fn();
       const setErrorState = vi.fn();
 
@@ -201,10 +274,11 @@ describe('CheckInPage rendering and seams (FR-7)', () => {
         setErrorState,
       });
 
+      expect(setResultState).toHaveBeenCalledWith(null);
       expect(setErrorState).toHaveBeenCalledWith('Authentication required. Please sign in again.');
     });
 
-    it('sets Invalid QR token when input is blank', async () => {
+    it('sets Invalid QR token and clears stale result when input is blank', async () => {
       const setResultState = vi.fn();
       const setErrorState = vi.fn();
 
@@ -216,6 +290,7 @@ describe('CheckInPage rendering and seams (FR-7)', () => {
         setErrorState,
       });
 
+      expect(setResultState).toHaveBeenCalledWith(null);
       expect(setErrorState).toHaveBeenCalledWith('Invalid QR token');
     });
 

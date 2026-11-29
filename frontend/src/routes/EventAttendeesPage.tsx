@@ -12,6 +12,23 @@ export interface HandleResendOptions {
   setAttendeesState: React.Dispatch<React.SetStateAction<AttendeeItem[]>>;
   setErrorState: (err: string | null) => void;
   setMessageState: (msg: string | null) => void;
+  setPendingAttendeeId?: (id: number | null) => void;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function isResendPending(
+  pendingAttendeeId: number | null,
+  attendeeId: number
+): boolean {
+  return pendingAttendeeId === attendeeId;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function humanizeEmailStatus(status: string): string {
+  if (status === 'sent') return 'Ticket email sent';
+  if (status === 'failed') return 'Ticket email failed';
+  if (status === 'skipped') return 'Ticket email delivery skipped';
+  return 'Ticket email pending';
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -23,12 +40,14 @@ export async function handleResendTicketAction({
   setAttendeesState,
   setErrorState,
   setMessageState,
+  setPendingAttendeeId,
 }: HandleResendOptions): Promise<void> {
   if (!token) {
     setErrorState('Authentication required.');
     return;
   }
 
+  setPendingAttendeeId?.(attendeeId);
   try {
     const res = await resendFn(token, eventId, attendeeId);
     setAttendeesState((prev) =>
@@ -45,14 +64,20 @@ export async function handleResendTicketAction({
     } else {
       setErrorState('Failed to resend ticket.');
     }
+  } finally {
+    setPendingAttendeeId?.(null);
   }
 }
 
 interface EventAttendeesPageProps {
   initialAttendees?: AttendeeItem[];
+  initialPendingAttendeeId?: number | null;
 }
 
-export default function EventAttendeesPage({ initialAttendees }: EventAttendeesPageProps) {
+export default function EventAttendeesPage({
+  initialAttendees,
+  initialPendingAttendeeId,
+}: EventAttendeesPageProps) {
   const { token } = useAuth();
   const { eventId } = useParams<{ eventId: string }>();
   const parsedEventId = Number(eventId) || 0;
@@ -61,6 +86,9 @@ export default function EventAttendeesPage({ initialAttendees }: EventAttendeesP
   const [loading, setLoading] = useState(initialAttendees === undefined);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [pendingAttendeeId, setPendingAttendeeId] = useState<number | null>(
+    initialPendingAttendeeId ?? null
+  );
 
   useEffect(() => {
     if (initialAttendees !== undefined || !token || !parsedEventId) {
@@ -142,50 +170,61 @@ export default function EventAttendeesPage({ initialAttendees }: EventAttendeesP
                 </tr>
               </thead>
               <tbody>
-                {attendees.map((attendee) => (
-                  <tr key={attendee.id}>
-                    <td className="data-table__cell">
-                      <strong>{attendee.full_name}</strong>
-                      {attendee.organization && (
-                        <span className="text-muted-sm">
-                          {attendee.organization}
+                {attendees.map((attendee) => {
+                  const resendPending = isResendPending(pendingAttendeeId, attendee.id);
+                  const emailLabel = humanizeEmailStatus(attendee.email_status);
+                  return (
+                    <tr key={attendee.id}>
+                      <td className="data-table__cell">
+                        <strong>{attendee.full_name}</strong>
+                        {attendee.organization && (
+                          <span className="text-muted-sm">
+                            {attendee.organization}
+                          </span>
+                        )}
+                      </td>
+                      <td className="data-table__cell">{attendee.email}</td>
+                      <td className="data-table__cell">{attendee.contact_number}</td>
+                      <td className="data-table__cell">
+                        <span
+                          className={`badge badge--${attendee.email_status}`}
+                          aria-label={emailLabel}
+                          title={emailLabel}
+                        >
+                          {attendee.email_status}
                         </span>
-                      )}
-                    </td>
-                    <td className="data-table__cell">{attendee.email}</td>
-                    <td className="data-table__cell">{attendee.contact_number}</td>
-                    <td className="data-table__cell">
-                      <span className={`badge badge--${attendee.email_status}`}>
-                        {attendee.email_status}
-                      </span>
-                    </td>
-                    <td className="data-table__cell">
-                      <span className={`badge ${attendee.checked_in_at ? 'badge--checked-in' : 'badge--pending'}`}>
-                        {attendee.checked_in_at ? 'Checked in' : 'Not yet'}
-                      </span>
-                    </td>
-                    <td className="data-table__cell">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setError(null);
-                          setMessage(null);
-                          void handleResendTicketAction({
-                            token,
-                            eventId: parsedEventId,
-                            attendeeId: attendee.id,
-                            setAttendeesState: setAttendees,
-                            setErrorState: setError,
-                            setMessageState: setMessage,
-                          });
-                        }}
-                        className="hero__btn hero__btn--secondary hero__btn--sm"
-                      >
-                        Resend Ticket
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="data-table__cell">
+                        <span className={`badge ${attendee.checked_in_at ? 'badge--checked-in' : 'badge--pending'}`}>
+                          {attendee.checked_in_at ? 'Checked in' : 'Not yet'}
+                        </span>
+                      </td>
+                      <td className="data-table__cell">
+                        <button
+                          type="button"
+                          disabled={resendPending}
+                          aria-busy={resendPending || undefined}
+                          onClick={() => {
+                            setError(null);
+                            setMessage(null);
+                            void handleResendTicketAction({
+                              token,
+                              eventId: parsedEventId,
+                              attendeeId: attendee.id,
+                              setAttendeesState: setAttendees,
+                              setErrorState: setError,
+                              setMessageState: setMessage,
+                              setPendingAttendeeId,
+                            });
+                          }}
+                          className="hero__btn hero__btn--secondary hero__btn--sm"
+                        >
+                          Resend Ticket
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -19,7 +19,7 @@
 ## 2. Global Constraints
 
 - **Governing Rules:** Axioms 1–8; S1–S12; D7, D9, D10; constitution §5, §6, §7, §8.
-- **Command Runner:** Use `npm.cmd --prefix frontend run test|lint|build`, `frontend\node_modules\.bin\eslint.cmd frontend --max-warnings 0`, and `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1` from the repository root.
+- **Command Runner:** Use `npm.cmd --prefix frontend run test|lint|build`, `npm.cmd --prefix frontend run lint -- --max-warnings 0`, and `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1` from the repository root.
 - **Layer Boundaries:** `frontend/src/api/events.ts` and `frontend/src/api/public.ts` are **READ ONLY** (typed fetch/error mapping only); frontend auth remains Firebase setup and protected-route logic only; no business rules move into CSS or API clients. Backend routers/services/repositories/models/schemas are unchanged.
 - **Ownership Filtering:** `get_current_organizer`, `get_owned_event`, and owner-scoped event/attendee queries are unchanged. UI pending state must not bypass or replace server-side checks.
 - **Style Contract:** Original seven token lines byte-identical; all 55 existing `REQUIRED_TOKENS` and 43 `PRESERVED_SELECTORS` untouched; 3 new accent tokens added in `:root` (58 total custom properties); no hex literals outside `:root`; no inline styles; no `@tailwind`; no `prefers-color-scheme`.
@@ -123,7 +123,7 @@
 - **Steps:**
   - [ ] Run `npm.cmd --prefix frontend run test` → expected **PASS**.
   - [ ] Run `npm.cmd --prefix frontend run lint` → expected **PASS**.
-  - [ ] Run `frontend\node_modules\.bin\eslint.cmd frontend --max-warnings 0` → expected **PASS** (proves zero warnings).
+  - [ ] Run `npm.cmd --prefix frontend run lint -- --max-warnings 0` → expected **PASS** (proves zero warnings).
   - [ ] Run `npm.cmd --prefix frontend run build` → expected **PASS** with clean `tsc -b && vite build`.
   - [ ] Run `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1` → expected **PASS**.
   - [ ] Confirm `git status --short` shows only intended frontend files and no commit was created.

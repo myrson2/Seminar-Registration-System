@@ -18,7 +18,7 @@
 | `frontend/src/routes/CreateEventPage.test.tsx` | repo root | FR-9, US-6 | Preserved 6 `htmlFor`/`id` pairs; `initialError` renders `id="create-event-error"` and links all 6 controls via `aria-describedby="create-event-error"`; visible copy unchanged |
 | `frontend/src/context/AuthContext.test.tsx`, `frontend/src/components/PublicShell.test.tsx`, `frontend/src/routes/redirect.test.ts`, `frontend/src/routes/routes.test.ts` | repo root | FR-2, S1–S3, §5 | Memory-only token discipline, anonymous `PublicShell` isolation, protected-route behavior, and 7-route registry unchanged |
 | `npm.cmd --prefix frontend run test` | repo root | FR-10 | Full Vitest suite green |
-| `npm.cmd --prefix frontend run lint` & `frontend\node_modules\.bin\eslint.cmd frontend --max-warnings 0` | repo root | FR-10 | Zero ESLint errors and zero warnings (including `react-refresh/only-export-components`) |
+| `npm.cmd --prefix frontend run lint` & `npm.cmd --prefix frontend run lint -- --max-warnings 0` | repo root | FR-10 | Zero ESLint errors and zero warnings (including `react-refresh/only-export-components`) |
 | `npm.cmd --prefix frontend run build` | repo root | FR-10 | `tsc -b && vite build` clean |
 | `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1` | repo root | FR-10, S4, §8 | Zero secret violations across tracked and untracked non-ignored files |
 
@@ -104,5 +104,5 @@
 8. Resize to 390×844; confirm forms collapse to one column, attendee table scrolls horizontally, cards retain readable padding, and navigation remains usable.
 9. Tab through create-event, public registration, login, attendee, and check-in screens; confirm `--color-accent` focus rings are visible and rendered errors link via `aria-describedby`.
 10. Confirm the public attendee page still has no `Sign in`, organizer email, or `Sign Out` chrome.
-11. From the repository root, run `npm.cmd --prefix frontend run test`, `npm.cmd --prefix frontend run lint`, `frontend\node_modules\.bin\eslint.cmd frontend --max-warnings 0`, `npm.cmd --prefix frontend run build`, and `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1`; confirm all exit `0`.
+11. From the repository root, run `npm.cmd --prefix frontend run test`, `npm.cmd --prefix frontend run lint`, `npm.cmd --prefix frontend run lint -- --max-warnings 0`, `npm.cmd --prefix frontend run build`, and `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1`; confirm all exit `0`.
 12. Run `git status --short`; confirm only intended files changed and no commit was created.

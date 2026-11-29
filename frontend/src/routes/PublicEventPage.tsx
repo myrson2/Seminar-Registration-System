@@ -44,6 +44,23 @@ function formatScheduleTimestamp(raw: string): string {
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
+export function isRegistrationLocked(
+  status: 'open' | 'closed',
+  registeredCount: number,
+  capacity: number
+): boolean {
+  return status !== 'open' || registeredCount >= capacity;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function ticketDeliveryLabel(emailStatus: string): string {
+  if (emailStatus === 'sent') return 'Ticket email sent';
+  if (emailStatus === 'failed') return 'Ticket email failed';
+  if (emailStatus === 'skipped') return 'Ticket email delivery skipped';
+  return 'Ticket email pending';
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
 export async function loadPublicEvent({
   slug,
   getEventFn = getPublicEvent,
@@ -176,6 +193,10 @@ export function PublicEventView({
   onSubmit,
 }: PublicEventViewProps) {
   const showNotFound = !loading && !event && (notFound || error === 'Event not found');
+  const isLocked = event
+    ? isRegistrationLocked(event.status, event.registered_count, event.capacity)
+    : false;
+  const errorDescribedBy = error ? 'public-registration-error' : undefined;
 
   return (
     <PublicShell>
@@ -237,7 +258,11 @@ export function PublicEventView({
             </section>
 
             {receipt ? (
-              <section role="status" className="surface alert--success form-grid">
+              <section
+                role="status"
+                aria-label={ticketDeliveryLabel(receipt.email_status)}
+                className="surface alert--success form-grid"
+              >
                 <h2 className="section-title">
                   Registration Confirmed
                 </h2>
@@ -272,7 +297,7 @@ export function PublicEventView({
                 )}
 
                 {error && (
-                  <div role="alert" className="alert alert--error">
+                  <div id="public-registration-error" role="alert" className="alert alert--error">
                     {error}
                   </div>
                 )}
@@ -288,6 +313,8 @@ export function PublicEventView({
                       name="full_name"
                       value={formData.full_name}
                       onChange={(e) => onFieldChange('full_name', e.target.value)}
+                      disabled={submitting || isLocked}
+                      aria-describedby={errorDescribedBy}
                       required
                       className="field__input"
                     />
@@ -303,6 +330,8 @@ export function PublicEventView({
                       name="email"
                       value={formData.email}
                       onChange={(e) => onFieldChange('email', e.target.value)}
+                      disabled={submitting || isLocked}
+                      aria-describedby={errorDescribedBy}
                       required
                       className="field__input"
                     />
@@ -318,6 +347,8 @@ export function PublicEventView({
                       name="organization"
                       value={formData.organization ?? ''}
                       onChange={(e) => onFieldChange('organization', e.target.value)}
+                      disabled={submitting || isLocked}
+                      aria-describedby={errorDescribedBy}
                       className="field__input"
                     />
                   </div>
@@ -332,6 +363,8 @@ export function PublicEventView({
                       name="contact_number"
                       value={formData.contact_number}
                       onChange={(e) => onFieldChange('contact_number', e.target.value)}
+                      disabled={submitting || isLocked}
+                      aria-describedby={errorDescribedBy}
                       required
                       className="field__input"
                     />
@@ -340,11 +373,8 @@ export function PublicEventView({
                   <div className="field">
                     <button
                       type="submit"
-                      disabled={
-                        submitting ||
-                        event.status !== 'open' ||
-                        event.registered_count >= event.capacity
-                      }
+                      disabled={submitting || isLocked}
+                      aria-busy={submitting || undefined}
                       className="hero__btn hero__btn--primary hero__btn--block"
                     >
                       {submitting ? 'Submitting...' : 'Submit Registration'}

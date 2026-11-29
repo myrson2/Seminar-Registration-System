@@ -8,6 +8,8 @@ import PublicEventPage, {
   PublicEventView,
   loadPublicEvent,
   handlePublicRegistrationSubmit,
+  isRegistrationLocked,
+  ticketDeliveryLabel,
   type PublicRegistrationFormState,
 } from './PublicEventPage';
 
@@ -78,7 +80,9 @@ describe('PublicEventPage & PublicEventView (FR-8)', () => {
     expect(html).toContain('id="contact_number"');
     expect(html).toContain('name="contact_number"');
     expect(html).not.toContain('style="');
+    expect(html).not.toMatch(/<input[^>]*disabled/);
     expect(html).not.toMatch(/<button[^>]*type="submit"[^>]*disabled/);
+    expect(html).not.toContain('aria-describedby="public-registration-error"');
 
     // Strict anonymous shell isolation
     expect(html).not.toContain('Sign in');
@@ -87,7 +91,19 @@ describe('PublicEventPage & PublicEventView (FR-8)', () => {
     expect(html).not.toContain('/events');
   });
 
-  it('renders closed notice and disabled submit button when event status is closed', () => {
+  it('computes isRegistrationLocked truth table and ticketDeliveryLabel mappings (FR-6)', () => {
+    expect(isRegistrationLocked('open', 49, 50)).toBe(false);
+    expect(isRegistrationLocked('open', 50, 50)).toBe(true);
+    expect(isRegistrationLocked('open', 51, 50)).toBe(true);
+    expect(isRegistrationLocked('closed', 0, 50)).toBe(true);
+
+    expect(ticketDeliveryLabel('pending')).toBe('Ticket email pending');
+    expect(ticketDeliveryLabel('sent')).toBe('Ticket email sent');
+    expect(ticketDeliveryLabel('failed')).toBe('Ticket email failed');
+    expect(ticketDeliveryLabel('skipped')).toBe('Ticket email delivery skipped');
+  });
+
+  it('renders closed notice and disables all 4 inputs plus submit button when event status is closed', () => {
     const closedEvent: PublicEventDetail = {
       ...sampleOpenEvent,
       status: 'closed',
@@ -111,10 +127,11 @@ describe('PublicEventPage & PublicEventView (FR-8)', () => {
 
     expect(html).toContain('closed');
     expect(html).toContain('Registration for this event is closed.');
+    expect(html.match(/<input[^>]*disabled/g)).toHaveLength(4);
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
   });
 
-  it('renders full capacity notice and disabled submit button when event is open and at capacity', () => {
+  it('renders full capacity notice and disables all 4 inputs plus submit button when event is open and at capacity', () => {
     const fullEvent: PublicEventDetail = {
       ...sampleOpenEvent,
       status: 'open',
@@ -139,6 +156,7 @@ describe('PublicEventPage & PublicEventView (FR-8)', () => {
 
     expect(html).toContain('3 / 3 registered');
     expect(html).toContain('This event has reached maximum capacity.');
+    expect(html.match(/<input[^>]*disabled/g)).toHaveLength(4);
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
   });
 
@@ -180,10 +198,12 @@ describe('PublicEventPage & PublicEventView (FR-8)', () => {
     );
 
     expect(html).toContain('role="alert"');
+    expect(html).toContain('id="public-registration-error"');
+    expect(html.match(/aria-describedby="public-registration-error"/g)).toHaveLength(4);
     expect(html).toContain('This email is already registered for this event.');
   });
 
-  it('renders confirmation receipt state with attendee name, normalized email, event title, and zero qr_token exposure', () => {
+  it('renders confirmation receipt state with attendee name, normalized email, event title, non-visible delivery aria-label, and zero qr_token exposure', () => {
     const receipt: RegistrationReceiptItem = {
       id: 42,
       full_name: 'Ada Lovelace',
@@ -212,6 +232,8 @@ describe('PublicEventPage & PublicEventView (FR-8)', () => {
     expect(html).toContain('Ada Lovelace');
     expect(html).toContain('ada@example.com');
     expect(html).toContain('Distributed AI Systems Seminar');
+    expect(html).toContain('aria-label="Ticket email sent"');
+    expect(html).not.toContain('>Ticket email sent<');
     expect(html).not.toContain('qr_token');
     expect(html).not.toContain('name="full_name"');
   });

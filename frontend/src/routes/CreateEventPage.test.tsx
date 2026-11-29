@@ -50,6 +50,28 @@ describe('CreateEventPage (FR-8)', () => {
     expect(html).toContain('id="capacity"');
     expect(html).toContain('name="capacity"');
     expect(html).toContain('Create Event');
+    expect(html).not.toContain('aria-describedby="create-event-error"');
+  });
+
+  it('links all 6 form controls to #create-event-error via aria-describedby when error renders (FR-9, US-6)', () => {
+    const html = renderToString(
+      React.createElement(
+        AuthContext.Provider,
+        { value: createAuthValue() },
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/events/new'] },
+          React.createElement(CreateEventPage, {
+            initialError: 'End time must be after start time.',
+          })
+        )
+      )
+    );
+
+    expect(html).toContain('id="create-event-error"');
+    expect(html).toContain('role="alert"');
+    expect(html.match(/aria-describedby="create-event-error"/g)).toHaveLength(6);
+    expect(html).not.toContain('style="');
   });
 
   it('handleCreateEventSubmit validates inputs and calls createEvent seam', async () => {

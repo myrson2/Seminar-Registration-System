@@ -88,7 +88,11 @@ export async function handleCreateEventSubmit({
   }
 }
 
-export default function CreateEventPage() {
+export interface CreateEventPageProps {
+  initialError?: string | null;
+}
+
+export default function CreateEventPage({ initialError }: CreateEventPageProps) {
   const { token } = useAuth();
   const navigate = useNavigate();
 
@@ -100,7 +104,8 @@ export default function CreateEventPage() {
   const [capacity, setCapacity] = useState<number | string>(50);
 
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError ?? null);
+  const errorDescribedBy = error ? 'create-event-error' : undefined;
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -133,7 +138,7 @@ export default function CreateEventPage() {
         </h1>
 
         {error && (
-          <div role="alert" className="alert alert--error">
+          <div id="create-event-error" role="alert" className="alert alert--error">
             {error}
           </div>
         )}
@@ -149,6 +154,7 @@ export default function CreateEventPage() {
               name="title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              aria-describedby={errorDescribedBy}
               required
               className="field__input"
             />
@@ -163,6 +169,7 @@ export default function CreateEventPage() {
               name="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              aria-describedby={errorDescribedBy}
               rows={3}
               className="field__input"
             />
@@ -178,6 +185,7 @@ export default function CreateEventPage() {
               name="location"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
+              aria-describedby={errorDescribedBy}
               required
               className="field__input"
             />
@@ -194,6 +202,7 @@ export default function CreateEventPage() {
                 name="starts_at"
                 value={startsAt}
                 onChange={(e) => setStartsAt(e.target.value)}
+                aria-describedby={errorDescribedBy}
                 required
                 className="field__input"
               />
@@ -209,6 +218,7 @@ export default function CreateEventPage() {
                 name="ends_at"
                 value={endsAt}
                 onChange={(e) => setEndsAt(e.target.value)}
+                aria-describedby={errorDescribedBy}
                 required
                 className="field__input"
               />
@@ -226,6 +236,7 @@ export default function CreateEventPage() {
               min={1}
               value={capacity}
               onChange={(e) => setCapacity(e.target.value)}
+              aria-describedby={errorDescribedBy}
               required
               className="field__input"
             />
@@ -235,6 +246,7 @@ export default function CreateEventPage() {
             <button
               type="submit"
               disabled={submitting}
+              aria-busy={submitting || undefined}
               className="hero__btn hero__btn--primary hero__btn--block"
             >
               {submitting ? 'Creating...' : 'Create Event'}

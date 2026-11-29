@@ -62,15 +62,25 @@ export async function loadDashboardEvents({
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
+export function isStatusTogglePending(
+  pendingEventId: number | null,
+  eventId: number
+): boolean {
+  return pendingEventId === eventId;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
 export async function toggleEventStatusAction(
   token: string | null,
   eventId: number,
   currentStatus: 'open' | 'closed',
   setEventsState: React.Dispatch<React.SetStateAction<OrganizerEvent[]>>,
-  setErrorState: (err: string | null) => void
+  setErrorState: (err: string | null) => void,
+  setPendingEventId?: (id: number | null) => void
 ): Promise<void> {
   if (!token) return;
   const newStatus = currentStatus === 'open' ? 'closed' : 'open';
+  setPendingEventId?.(eventId);
   try {
     const updated = await setEventStatus(token, eventId, newStatus);
     setEventsState((prev) =>
@@ -82,6 +92,8 @@ export async function toggleEventStatusAction(
     } else {
       setErrorState('Failed to update event status.');
     }
+  } finally {
+    setPendingEventId?.(null);
   }
 }
 
@@ -95,14 +107,21 @@ function formatEventDate(event: OrganizerEvent): string {
 
 interface DashboardPageProps {
   initialEvents?: OrganizerEvent[];
+  initialPendingEventId?: number | null;
 }
 
-export default function DashboardPage({ initialEvents }: DashboardPageProps) {
+export default function DashboardPage({
+  initialEvents,
+  initialPendingEventId,
+}: DashboardPageProps) {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
   const [events, setEvents] = useState<OrganizerEvent[]>(initialEvents ?? []);
   const [loadingEvents, setLoadingEvents] = useState<boolean>(initialEvents === undefined);
   const [error, setError] = useState<string | null>(null);
+  const [pendingEventId, setPendingEventId] = useState<number | null>(
+    initialPendingEventId ?? null
+  );
 
   useEffect(() => {
     if (initialEvents !== undefined) {
@@ -166,61 +185,71 @@ export default function DashboardPage({ initialEvents }: DashboardPageProps) {
             <p className="dashboard__empty-note">You have not created any events yet.</p>
           ) : (
             <div className="dashboard__grid">
-              {events.map((event) => (
-                <article key={event.id} className="dashboard__card">
-                  <div className="dashboard__card-top">
-                    <h3 className="dashboard__card-title">{event.title}</h3>
-                    <span
-                      className={
-                        event.status === 'open'
-                          ? 'dashboard__badge dashboard__badge--open'
-                          : 'dashboard__badge dashboard__badge--closed'
-                      }
-                    >
-                      {event.status}
-                    </span>
-                  </div>
-                  <p className="dashboard__card-meta">{`Date: ${formatEventDate(event)}`}</p>
-                  <p className="dashboard__card-meta">
-                    {`Registered: ${event.registered_count}/${event.capacity}`}
-                  </p>
-                  <Link to={`/e/${event.slug}`} className="dashboard__card-share">
-                    {`Share link (/e/${event.slug})`}
-                  </Link>
-
-                  <div className="action-row">
-                    <div className="action-group">
-                      <Link
-                        to={`/events/${event.id}/attendees`}
-                        className="action-link"
+              {events.map((event) => {
+                const togglePending = isStatusTogglePending(pendingEventId, event.id);
+                return (
+                  <article key={event.id} className="dashboard__card">
+                    <div className="dashboard__card-top">
+                      <h3 className="dashboard__card-title">{event.title}</h3>
+                      <span
+                        className={
+                          event.status === 'open'
+                            ? 'dashboard__badge dashboard__badge--open'
+                            : 'dashboard__badge dashboard__badge--closed'
+                        }
                       >
-                        View Attendees
-                      </Link>
-                      <Link
-                        to={`/events/${event.id}/check-in`}
-                        className="action-link"
-                      >
-                        Check-in
-                      </Link>
+                        {event.status}
+                      </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void toggleEventStatusAction(
-                          token,
-                          event.id,
-                          event.status,
-                          setEvents,
-                          setError
-                        );
-                      }}
-                      className="hero__btn hero__btn--secondary hero__btn--sm"
+                    <p className="dashboard__card-meta">{`Date: ${formatEventDate(event)}`}</p>
+                    <p className="dashboard__card-meta">
+                      {`Registered: ${event.registered_count}/${event.capacity}`}
+                    </p>
+                    <Link
+                      to={`/e/${event.slug}`}
+                      title={`Open public registration page (/e/${event.slug})`}
+                      className="dashboard__card-share"
                     >
-                      {event.status === 'open' ? 'Close Event' : 'Open Event'}
-                    </button>
-                  </div>
-                </article>
-              ))}
+                      {`Share link (/e/${event.slug})`}
+                    </Link>
+
+                    <div className="action-row">
+                      <div className="action-group">
+                        <Link
+                          to={`/events/${event.id}/attendees`}
+                          className="action-link"
+                        >
+                          View Attendees
+                        </Link>
+                        <Link
+                          to={`/events/${event.id}/check-in`}
+                          className="action-link"
+                        >
+                          Check-in
+                        </Link>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={togglePending}
+                        aria-busy={togglePending || undefined}
+                        onClick={() => {
+                          void toggleEventStatusAction(
+                            token,
+                            event.id,
+                            event.status,
+                            setEvents,
+                            setError,
+                            setPendingEventId
+                          );
+                        }}
+                        className="hero__btn hero__btn--secondary hero__btn--sm"
+                      >
+                        {event.status === 'open' ? 'Close Event' : 'Open Event'}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>

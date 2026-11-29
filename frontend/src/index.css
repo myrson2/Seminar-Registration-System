@@ -54,6 +54,9 @@
   --header-height: 56px;
   --content-max: 960px;
   --hero-max: 1100px;
+  --color-accent: #0369A1;
+  --color-accent-hover: #075985;
+  --color-accent-soft: #E0F2FE;
 }
 
 * {
@@ -130,9 +133,12 @@ html, body {
   transition: color var(--transition-fast);
 }
 
-.app-shell__link:hover,
-.app-shell__link--active {
+.app-shell__link:hover {
   color: var(--color-text);
+}
+
+.app-shell__link--active {
+  color: var(--color-accent);
   font-weight: 600;
 }
 
@@ -176,7 +182,7 @@ html, body {
 .app-shell__signin:focus-visible,
 .app-shell__signout:focus-visible,
 .site-header__logo:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-primary);
+  outline: var(--focus-ring-width) solid var(--color-accent);
   outline-offset: var(--focus-ring-offset);
 }
 
@@ -241,19 +247,19 @@ html, body {
 }
 
 .hero__btn:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-primary);
+  outline: var(--focus-ring-width) solid var(--color-accent);
   outline-offset: var(--focus-ring-offset);
 }
 
 .hero__btn--primary {
-  background-color: var(--color-primary);
+  background-color: var(--color-accent);
   color: var(--color-surface);
-  border: 1px solid var(--color-primary);
+  border: 1px solid var(--color-accent);
 }
 
 .hero__btn--primary:hover {
-  background-color: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
+  background-color: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
 }
 
 .hero__btn--secondary {
@@ -372,6 +378,7 @@ html, body {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -401,11 +408,12 @@ html, body {
   margin-top: var(--space-1);
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--color-primary);
+  color: var(--color-accent);
   text-decoration: none;
 }
 
 .dashboard__card-share:hover {
+  color: var(--color-accent-hover);
   text-decoration: underline;
 }
 
@@ -417,6 +425,7 @@ html, body {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: var(--space-6);
+  box-shadow: var(--shadow-sm);
 }
 
 .auth-card {
@@ -495,6 +504,11 @@ html, body {
   color: var(--color-warning-text);
 }
 
+.badge--skipped {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
 .form-grid {
   display: flex;
   flex-direction: column;
@@ -528,6 +542,13 @@ html, body {
   font-family: inherit;
   color: var(--color-text);
   background-color: var(--color-surface);
+  transition: border-color var(--transition-fast);
+}
+
+.field__input:focus-visible {
+  border-color: var(--color-accent);
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .data-table__wrap {
@@ -553,6 +574,11 @@ html, body {
   padding: var(--space-3) var(--space-4);
   font-size: var(--text-sm);
   border-bottom: 1px solid var(--color-border);
+}
+
+.data-table__cell .text-muted-sm {
+  display: block;
+  margin-top: 2px;
 }
 
 .state-line {
@@ -588,11 +614,12 @@ html, body {
 .action-link {
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--color-primary);
+  color: var(--color-accent);
   text-decoration: none;
 }
 
 .action-link:hover {
+  color: var(--color-accent-hover);
   text-decoration: underline;
 }
 
@@ -669,6 +696,16 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.field__input:disabled,
+input:disabled,
+textarea:disabled,
+select:disabled {
+  background-color: var(--color-neutral-bg);
+  color: var(--color-muted);
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
 .text-muted-sm {
   font-size: var(--text-xs);
   color: var(--color-muted);
@@ -688,7 +725,7 @@ button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-primary);
+  outline: var(--focus-ring-width) solid var(--color-accent);
   outline-offset: var(--focus-ring-offset);
 }
 
@@ -720,10 +757,14 @@ select:focus-visible {
 }
 
 @media (max-width: 620px) {
+  .dashboard-main {
+    padding: var(--space-4);
+  }
   .form-grid,
   .form-grid--pair {
     grid-template-columns: 1fr;
     display: flex;
+    flex-direction: column;
   }
   .site-header {
     padding: 0 var(--space-4);
@@ -731,12 +772,16 @@ select:focus-visible {
   .app-shell__nav {
     gap: var(--space-3);
   }
+  .action-row {
+    flex-wrap: wrap;
+  }
   .data-table__wrap {
     overflow-x: auto;
   }
   .surface,
   .auth-card,
-  .result-card {
+  .result-card,
+  .dashboard__card {
     padding: var(--space-4);
   }
   .hero__title {

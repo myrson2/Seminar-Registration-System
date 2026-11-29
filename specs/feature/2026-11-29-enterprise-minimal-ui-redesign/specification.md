@@ -34,7 +34,7 @@ The original seven tokens remain byte-identical in `:root` to preserve the froze
 | E. Dark mode / theme switcher now | Add `prefers-color-scheme` overrides. | Rejected — forbidden by the current UI contract; tokens are deliberately prepared for a later theme. |
 | F. Backend-driven UI state redesign | Add endpoints/fields to express pending and delivered state. | Rejected — no API, schema, or migration changes are needed for this refinement. |
 
-**Command runner decision (SELECTED):** Use `npm.cmd --prefix frontend run test|lint|build` from the repository root, `frontend\node_modules\.bin\eslint.cmd frontend --max-warnings 0` to enforce zero lint warnings, and `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1` from the repository root. Do not use bare `npm` per [tech-stack.md](../../tech-stack.md).
+**Command runner decision (SELECTED):** Use `npm.cmd --prefix frontend run test|lint|build` from the repository root, `npm.cmd --prefix frontend run lint -- --max-warnings 0` to enforce zero lint warnings, and `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1` from the repository root. Do not use bare `npm` per [tech-stack.md](../../tech-stack.md).
 
 **Color decision (SELECTED):** The original seven semantic tokens remain byte-identical in `:root`. New tokens `--color-accent: #0369A1`, `--color-accent-hover: #075985`, and `--color-accent-soft: #E0F2FE` carry the 20% deep-blue accent layer across primary buttons, active nav/action links, `:focus-visible` outlines, input focus borders, and `.badge--skipped` (`background-color: var(--color-accent-soft); color: var(--color-accent)`). All color literals outside `:root` remain forbidden.
 
@@ -99,7 +99,7 @@ The original seven tokens remain byte-identical in `:root` to preserve the froze
   - Add optional `initialError?: string | null` (and `initialSubmitting?: boolean` on `LoginPage`) props to `CreateEventPage` and `LoginPage` so SSR `renderToString` tests can verify conditional `aria-describedby` and `aria-busy` markup without `jsdom`.
   - Keep all error text strings and `role="alert"` semantics unchanged. No new visible strings are introduced except `Checked in` / `Already checked in` in FR-5.
 
-- **FR-10 Verification gate.** Run and verify exit code `0` for `npm.cmd --prefix frontend run test`, `npm.cmd --prefix frontend run lint`, `frontend\node_modules\.bin\eslint.cmd frontend --max-warnings 0`, `npm.cmd --prefix frontend run build`, and `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1`. Confirm zero new commits are created and no backend, API wrapper, or `specs/context.md` files are modified.
+- **FR-10 Verification gate.** Run and verify exit code `0` for `npm.cmd --prefix frontend run test`, `npm.cmd --prefix frontend run lint`, `npm.cmd --prefix frontend run lint -- --max-warnings 0`, `npm.cmd --prefix frontend run build`, and `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1`. Confirm zero new commits are created and no backend, API wrapper, or `specs/context.md` files are modified.
 
 ## 6. Non-Functional Requirements
 
@@ -122,5 +122,5 @@ The original seven tokens remain byte-identical in `:root` to preserve the froze
 - [ ] `.badge--skipped` exists and uses `var(--color-accent-soft)` and `var(--color-accent)`; `humanizeEmailStatus` is applied via `aria-label`/`title` only.
 - [ ] Form, login, check-in, and table a11y associations (`htmlFor`/`id`, conditional `aria-describedby` to deterministic error IDs, `aria-busy`, `scope="col"`, hidden caption) are verified via SSR tests without visible copy drift.
 - [ ] Responsive behavior passes at 1366×768 and 390×844 without clipped content.
-- [ ] `npm.cmd --prefix frontend run test`, `npm.cmd --prefix frontend run lint`, `frontend\node_modules\.bin\eslint.cmd frontend --max-warnings 0`, `npm.cmd --prefix frontend run build`, and `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1` all exit `0`.
+- [ ] `npm.cmd --prefix frontend run test`, `npm.cmd --prefix frontend run lint`, `npm.cmd --prefix frontend run lint -- --max-warnings 0`, `npm.cmd --prefix frontend run build`, and `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1` all exit `0`.
 - [ ] No git commit is created and `specs/context.md`, backend files, and `frontend/src/api/*` are untouched.

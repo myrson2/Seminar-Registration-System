@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type JSX } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, ApiError } from '../api/client';
@@ -45,9 +45,19 @@ export async function completeOrganizerLogin({
   navigate(resolveReturnPath(rawNext), { replace: true });
 }
 
-export default function LoginPage() {
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+export interface LoginPageProps {
+  initialError?: string | null;
+  initialSubmitting?: boolean;
+}
+
+function LoginPage(props: LoginPageProps): JSX.Element;
+function LoginPage(): JSX.Element;
+function LoginPage({
+  initialError,
+  initialSubmitting,
+}: LoginPageProps = {}) {
+  const [error, setError] = useState<string | null>(initialError ?? null);
+  const [submitting, setSubmitting] = useState(initialSubmitting ?? false);
   const { user, loading, loginWithGoogle, logout } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -97,7 +107,7 @@ export default function LoginPage() {
         <p>Sign in with your Google account to manage seminar events.</p>
 
         {error && (
-          <div role="alert" className="alert alert--error">
+          <div id="login-error" role="alert" className="alert alert--error">
             {error}
           </div>
         )}
@@ -106,6 +116,8 @@ export default function LoginPage() {
           type="button"
           onClick={handleGoogleSignIn}
           disabled={submitting}
+          aria-busy={submitting || undefined}
+          aria-describedby={error ? 'login-error' : undefined}
           className="hero__btn hero__btn--primary hero__btn--block"
         >
           {submitting ? 'Signing in...' : 'Sign in with Google'}
@@ -120,3 +132,5 @@ export default function LoginPage() {
     </AppShell>
   );
 }
+
+export default LoginPage;

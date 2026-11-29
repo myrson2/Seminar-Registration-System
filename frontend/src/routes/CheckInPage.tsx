@@ -87,6 +87,11 @@ export interface HandleCheckInActionOptions {
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
+export function humanizeCheckInResult(result: string): string {
+  return result === 'already_checked_in' ? 'Already checked in' : 'Checked in';
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
 export async function handleCheckInAction({
   token,
   eventId,
@@ -96,6 +101,7 @@ export async function handleCheckInAction({
   setErrorState,
   clearInputState,
 }: HandleCheckInActionOptions): Promise<void> {
+  setResultState(null);
   setErrorState(null);
 
   if (!token) {
@@ -140,9 +146,14 @@ function formatCheckInTime(raw: string): string {
 interface CheckInPageProps {
   initialEvent?: EventDetail;
   initialResult?: CheckInResult;
+  initialError?: string | null;
 }
 
-export default function CheckInPage({ initialEvent, initialResult }: CheckInPageProps) {
+export default function CheckInPage({
+  initialEvent,
+  initialResult,
+  initialError,
+}: CheckInPageProps) {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
   const { eventId } = useParams<{ eventId: string }>();
@@ -154,7 +165,7 @@ export default function CheckInPage({ initialEvent, initialResult }: CheckInPage
 
   const [tokenInput, setTokenInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [checkInError, setCheckInError] = useState<string | null>(null);
+  const [checkInError, setCheckInError] = useState<string | null>(initialError ?? null);
   const [checkInResult, setCheckInResult] = useState<CheckInResult | null>(initialResult ?? null);
 
   useEffect(() => {
@@ -243,8 +254,8 @@ export default function CheckInPage({ initialEvent, initialResult }: CheckInPage
                     value={tokenInput}
                     onChange={(e) => setTokenInput(e.target.value)}
                     placeholder="Enter ticket UUID token..."
-                    autoFocus
                     autoComplete="off"
+                    aria-describedby={checkInError ? 'checkin-error' : undefined}
                     className="field__input"
                   />
                 </div>
@@ -252,6 +263,7 @@ export default function CheckInPage({ initialEvent, initialResult }: CheckInPage
                 <button
                   type="submit"
                   disabled={submitting}
+                  aria-busy={submitting || undefined}
                   className="hero__btn hero__btn--primary hero__btn--block"
                 >
                   {submitting ? 'Verifying...' : 'Check In Attendee'}
@@ -260,7 +272,7 @@ export default function CheckInPage({ initialEvent, initialResult }: CheckInPage
             </div>
 
             {checkInError && (
-              <div role="alert" className="alert alert--error">
+              <div id="checkin-error" role="alert" className="alert alert--error">
                 {checkInError}
               </div>
             )}
@@ -280,7 +292,7 @@ export default function CheckInPage({ initialEvent, initialResult }: CheckInPage
                       checkInResult.result === 'checked_in' ? 'badge--checked-in' : 'badge--already-checked-in'
                     }`}
                   >
-                    {checkInResult.result}
+                    {humanizeCheckInResult(checkInResult.result)}
                   </span>
                 </div>
 

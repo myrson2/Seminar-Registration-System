@@ -26,6 +26,12 @@ const ORIGINAL_SEVEN_TOKENS: Record<string, string> = {
   '--color-border': '#e2e8f0',
 };
 
+const ACCENT_TOKENS: Record<string, string> = {
+  '--color-accent': '#0369A1',
+  '--color-accent-hover': '#075985',
+  '--color-accent-soft': '#E0F2FE',
+};
+
 const REQUIRED_TOKENS = [
   '--color-bg',
   '--color-surface',
@@ -152,15 +158,44 @@ describe('Styles token and architecture contract (FR-1, FR-2, FR-4, FR-11)', () 
       expect(rootBody, `Expected original token ${key}: ${value}`).toMatch(regex);
     }
 
+    expect(REQUIRED_TOKENS).toHaveLength(55);
     for (const token of REQUIRED_TOKENS) {
       expect(rootBody, `Expected required token ${token}`).toContain(token);
     }
+
+    for (const [key, value] of Object.entries(ACCENT_TOKENS)) {
+      const regex = new RegExp(`${key}\\s*:\\s*${value}\\s*;`);
+      expect(rootBody, `Expected accent token ${key}: ${value}`).toMatch(regex);
+    }
+
+    const customPropDeclarations = rootBody.match(/--[a-z0-9-]+\s*:/gi) ?? [];
+    expect(customPropDeclarations).toHaveLength(58);
+  });
+
+  it('wires 20% trust-accent tokens across primary actions, active/action links, and focus rings (FR-1, US-2)', () => {
+    expect(cssContent).toMatch(/\.hero__btn--primary\s*\{[^}]*background-color:\s*var\(--color-accent\)/);
+    expect(cssContent).toMatch(/\.hero__btn--primary:hover\s*\{[^}]*background-color:\s*var\(--color-accent-hover\)/);
+    expect(cssContent).toMatch(/\.app-shell__link--active\s*\{[^}]*color:\s*var\(--color-accent\)/);
+    expect(cssContent).toMatch(/\.dashboard__card-share\s*\{[^}]*color:\s*var\(--color-accent\)/);
+    expect(cssContent).toMatch(/\.action-link\s*\{[^}]*color:\s*var\(--color-accent\)/);
+    expect(cssContent).toMatch(/outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--color-accent\)/);
   });
 
   it('contains every preserved FR-4 legacy selector in index.css', () => {
+    expect(PRESERVED_SELECTORS).toHaveLength(43);
     for (const sel of PRESERVED_SELECTORS) {
       expect(cssContent, `Expected selector .${sel} in index.css`).toMatch(new RegExp(`\\.${sel}\\b`));
     }
+  });
+
+  it('defines .badge--skipped with soft trust-accent tokens and tokenized input focus/disabled rules (FR-3, FR-4)', () => {
+    expect(cssContent).toMatch(
+      /\.badge--skipped\s*\{[^}]*background-color:\s*var\(--color-accent-soft\);[^}]*color:\s*var\(--color-accent\);/
+    );
+    expect(cssContent).toMatch(/\.field__input:focus-visible\s*\{[^}]*border-color:\s*var\(--color-accent\)/);
+    expect(cssContent).toMatch(
+      /\.field__input:disabled[\s\S]*?\{[^}]*background-color:\s*var\(--color-neutral-bg\);[^}]*cursor:\s*not-allowed;/
+    );
   });
 
   it('contains no hardcoded hex color literals outside the :root token block (FR-11)', () => {
@@ -179,7 +214,7 @@ describe('Styles token and architecture contract (FR-1, FR-2, FR-4, FR-11)', () 
 });
 
 describe('Zero inline styles contract across route components (FR-5)', () => {
-  it('LoginPage renders with zero inline styles', () => {
+  it('LoginPage renders with zero inline styles and links #login-error + aria-busy when active (FR-9)', () => {
     const html = renderToString(
       React.createElement(
         AuthContext.Provider,
@@ -188,6 +223,26 @@ describe('Zero inline styles contract across route components (FR-5)', () => {
       )
     );
     expect(html).not.toContain('style="');
+    expect(html).not.toContain('aria-describedby="login-error"');
+
+    const errorBusyHtml = renderToString(
+      React.createElement(
+        AuthContext.Provider,
+        { value: createAuth({ user: null }) },
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/login'] },
+          React.createElement(LoginPage, {
+            initialError: 'Your email is not authorized as an organizer. Please contact the administrator.',
+            initialSubmitting: true,
+          })
+        )
+      )
+    );
+    expect(errorBusyHtml).not.toContain('style="');
+    expect(errorBusyHtml).toContain('id="login-error"');
+    expect(errorBusyHtml).toContain('aria-describedby="login-error"');
+    expect(errorBusyHtml).toContain('aria-busy="true"');
   });
 
   it('DashboardPage renders with zero inline styles', () => {

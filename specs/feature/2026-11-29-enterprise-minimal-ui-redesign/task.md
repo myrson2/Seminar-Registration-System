@@ -146,7 +146,7 @@ This is an additive refinement, not a rewrite. The frozen contract in `frontend/
   ```powershell
   npm.cmd --prefix frontend run test
   npm.cmd --prefix frontend run lint
-  frontend\node_modules\.bin\eslint.cmd frontend --max-warnings 0
+  npm.cmd --prefix frontend run lint -- --max-warnings 0
   npm.cmd --prefix frontend run build
   powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1
   git status --short

@@ -7,7 +7,7 @@
 ## 1. Stack & Tooling
 
 - **Frontend runner (from repository root):** `npm.cmd --prefix frontend run test|lint|build`
-- **Zero-warning lint check (from repository root):** `frontend\node_modules\.bin\eslint.cmd frontend --max-warnings 0`
+- **Zero-warning lint check (from repository root):** `npm.cmd --prefix frontend run lint -- --max-warnings 0`
 - **Secret scan (from repository root):** `powershell -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1`
 - **Runtime truth:** `frontend/package.json` — React 19.3.x, React Router 8.5.3, TypeScript 7.0.2, Vite 8.4.x, Vitest 5.1.2, ESLint 10.15.0, Firebase JS SDK 13.4.0 (`package.json` pins `react-router` `8.5.3` ahead of the initial `7.18.6` baseline in `specs/tech-stack.md`).
 - **Component test harness:** Node + `ReactDOMServer.renderToString` + exported async seam functions (no `jsdom` or `@testing-library/react`).
